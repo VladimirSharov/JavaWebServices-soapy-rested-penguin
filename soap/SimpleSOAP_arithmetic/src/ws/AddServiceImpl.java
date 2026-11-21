@@ -15,6 +15,12 @@ public class AddServiceImpl implements AddService {
 		return a + b;
 	}
 
-	// EXERCISE step 2: implement the new operation here
+	@Override
+	public int divide(int a, int b) {
+		if (b == 0){
+			throw new IllegalArgumentException("Cannot divide by zero");
+		}
+		return a/b;
+	}
 
 }

@@ -19,7 +19,7 @@
         <version>3.13.0</version>
       </plugin>
       <!-- server: ./mvnw compile exec:exec
-           client: ./mvnw compile exec:exec -Dexec.mainClass=ws.Client -->
+           client: ./mvnw compile exec:exec "-Dexec.mainClass=ws.Client"   (quotes needed in PowerShell) -->
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>

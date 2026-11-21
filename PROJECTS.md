@@ -37,8 +37,8 @@ page. JAX-WS 2.3, Tomcat 9. Details and to-do list are in [README.md](README.md)
 `Exporter.main` with `Endpoint.publish`. `Client` calls it over the network. Jakarta XML WS 4.0,
 Java 16+. No application server needed.
 - **Key steps:** start the server (table above), open the WSDL, then run the client in a second
-  terminal: `./mvnw -f soap/SimpleSOAP_arithmetic/pom.xml exec:exec -Dexec.mainClass=ws.Client`
-- **Exercise (open):** [EXERCISE.md](soap/SimpleSOAP_arithmetic/EXERCISE.md) adds `divide` with a
+  terminal: `./mvnw -f soap/SimpleSOAP_arithmetic/pom.xml exec:exec "-Dexec.mainClass=ws.Client"` (keep the quotes in PowerShell)
+- **Exercise (done 2026-11):** [EXERCISE.md](soap/SimpleSOAP_arithmetic/EXERCISE.md) adds `divide` with a
   SOAP fault on divide-by-zero, in three places: contract, server, client.
 - **Nice to do:** consume it from the root project instead of the (now offline) public service.
 

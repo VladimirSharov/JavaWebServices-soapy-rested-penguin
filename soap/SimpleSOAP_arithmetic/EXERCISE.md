@@ -1,5 +1,7 @@
 # Exercise: add a `divide` operation to the SOAP service
 
+**Status: done (2026-11).** The solution is in `src/ws/`. Reset it with `git checkout 107da72 -- soap/SimpleSOAP_arithmetic/src` to try again from scratch.
+
 Goal: add a new operation to a SOAP web service and call it, and see the three places every
 SOAP change touches:
 
@@ -89,8 +91,10 @@ the WSDL, the contract that any client in any language can read.
 
 **Terminal 2, run the client:**
 ```
-./mvnw -f soap/SimpleSOAP_arithmetic/pom.xml exec:exec -Dexec.mainClass=ws.Client
+./mvnw -f soap/SimpleSOAP_arithmetic/pom.xml exec:exec "-Dexec.mainClass=ws.Client"
 ```
+Keep the quotes. Without them PowerShell splits the argument at the dot, and Maven reports
+`Unknown lifecycle phase ".mainClass=ws.Client"`.
 
 Expected output:
 ```
@@ -99,8 +103,9 @@ divide(84, 2) = 42
 divide(1, 0) -> SOAP fault: Client received SOAP Fault from server: Cannot divide by zero ...
 ```
 
-Stop the server with **Ctrl+C** in terminal 1. **After any code change, restart the server**,
-because it runs the code as compiled at start.
+Stop the server by pressing **Enter** in terminal 1. (Ctrl+C can stop Maven but leave the server's
+Java process running on port 8080.) **After any code change, restart the server**, because it runs
+the code as compiled at start.
 
 In PowerShell or cmd, write `mvnw` instead of `./mvnw`.
 
@@ -112,7 +117,7 @@ In PowerShell or cmd, write `mvnw` instead of `./mvnw`.
 | `AddServiceImpl is not abstract and does not override abstract method divide` | step 1 is done but step 2 is missing (or has a different signature). That is the contract being enforced. |
 | `cannot find symbol ... divide` in Client | step 3 calls `divide`, but step 1 doesn't declare it |
 | `Connection refused` | the server (terminal 1) isn't running |
-| `Address already in use` | a server is already running; stop the old one first |
+| `Address already in use`, or just `Process exited with an error: 1` when starting the server | an old server still holds port 8080. Find it with `netstat -ano \| findstr :8080` (last column is the process id), then `Stop-Process -Id <id>` |
 | client prints old results | the server wasn't restarted after the change |
 
 ---

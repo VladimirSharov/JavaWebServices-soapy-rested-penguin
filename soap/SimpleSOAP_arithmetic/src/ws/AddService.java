@@ -12,7 +12,6 @@ import jakarta.jws.WebService;
 public interface AddService {
 
 	int add(int a, int b);
-
-	// EXERCISE step 1: declare the new operation here (one line, like add above)
+	int divide(int a, int b);
 
 }

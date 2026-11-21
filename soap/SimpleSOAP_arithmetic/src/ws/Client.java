@@ -26,10 +26,14 @@ public class Client {
 		AddService service = Service.create(wsdl, serviceName).getPort(AddService.class);
 
 		System.out.println("add(2, 40) = " + service.add(2, 40));
+		System.out.println("divide(33,7) = " + service.divide(33, 7));
+		try {
+			System.out.println("divide(33,0) = " + service.divide(33, 0));
+		} catch (SOAPFaultException e) {
+			System.out.println("divide(33,0) failed " + e.getMessage());
+		}
 
-		// EXERCISE step 3: call the new operation here and print the result
 
-		// EXERCISE step 4: call it so that it fails, and catch the SOAP fault
 	}
 
 }
