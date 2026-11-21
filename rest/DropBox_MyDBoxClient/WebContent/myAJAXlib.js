@@ -22,7 +22,6 @@ function createREQ()
 
 function requestGET(url, query, req)
 {
-	//myRand=parseInt(Math.random()*99999999);
 	req.open("GET",url+'?'+query,true);
 	req.send(null);
 }
@@ -38,16 +37,13 @@ function requestPOST(url, query, req)
 
 function doCallback(callback,item)
 {
-	eval(callback+'(item)');
+	window[callback](item);
 }
 
 
 function doAjax(url,query,callback,reqtype,getxml)
 {
 // create the XMLHTTPRequest object instance
-//alert('ajax-url: '+url);
-//alert('ajax-query: '+query);
-//alert('ajax-callback: '+callback);
 	var myreq = createREQ();
 
 	myreq.onreadystatechange = function() 
@@ -63,7 +59,8 @@ function doAjax(url,query,callback,reqtype,getxml)
       							}
     							doCallback(callback, item);
     						}else{
-      							eval(alert(myreq.status));
+      							// Show Dropbox's own error text (e.g. missing_scope, expired token), not just the code.
+      							alert('Request failed (HTTP ' + myreq.status + '):\n' + myreq.responseText);
     						}
  						}
 					}

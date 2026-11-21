@@ -1,0 +1,85 @@
+# MyDBoxClient: Dropbox API exercise
+
+2023 SOA course exercise (TIES4560, task 2). It's a Java web app: an HTML/AJAX page talks to
+a server-side "mediator" servlet (`DBoxClientMediator`), and the servlet calls the Dropbox HTTP
+API. The point of the exercise is the **OAuth 2 flow**: the user logs in to Dropbox in the
+browser, the app gets a token, and then it calls the API with that token.
+
+Earlier attempts (a stub `TIES4560-task-2-2` and an older `MyDBoxClient` copy without "Get List")
+were removed as duplicates. They are in git history (commit `54489ce`) if ever needed.
+
+## How the credentials work
+
+| What | Where it lives | In GitHub? |
+|---|---|---|
+| **User login** (your Dropbox username and password) | Typed into Dropbox's own page in the browser (Connect button). The app never sees it. | never |
+| **Access token** | Returned by Dropbox after login, kept only in the page's JS memory | never |
+| **App key** | Identifies the app. Environment variable `DROPBOX_APP_KEY` | no |
+| **App secret** | Proves the server is the app. Environment variable `DROPBOX_APP_SECRET` | **never** |
+
+So the login happens in the browser, and the app's own credentials stay out of the code. The 2023
+version had the key and secret hardcoded, and they are still in the old GitHub repo: rotate the
+secret in the Dropbox App Console, and delete or clean that repo.
+
+## Key steps (run it)
+
+1. **Dropbox App Console** (<https://www.dropbox.com/developers/apps>). Create or open the app:
+   - Permissions tab: `account_info.read`, `files.content.write`, `file_requests.read`, then Submit.
+   - Settings tab: add Redirect URI `http://localhost:8080/MyDBoxClient/`
+   - Copy the App key and App secret. Generate a new secret if the old one leaked.
+2. **Tomcat 9** (not 10+, the code uses `javax.servlet`). Set environment variables, for example in
+   `bin/setenv.bat`:
+   ```
+   set DROPBOX_APP_KEY=...
+   set DROPBOX_APP_SECRET=...
+   ```
+   In Eclipse: Servers → Tomcat → Open launch configuration → Environment.
+3. **Build and deploy:** `mvn package`, then deploy `target/MyDBoxClient-0.0.1-SNAPSHOT.war`. Or run it
+   from Eclipse with "Run on Server".
+4. **Use it:** open `http://localhost:8080/MyDBoxClient/` and press the buttons in order:
+
+   | Button | `reqType` | What happens |
+   |---|---|---|
+   | Connect | `doQuery` | browser goes to Dropbox login, then comes back with `?code=` |
+   | Get Token | `doQuery1` | `oauth2/token`: code is exchanged for an access token |
+   | Account Info | `doQuery2` | `2/users/get_account` |
+   | Upload… → Upload Image | `doQuery3` | `2/files/upload`: `images/image_initial.png` → `/MyDBoxClient_App01_files/images/` |
+   | Get List | `doQuery4` | `2/file_requests/list_v2`: table of your file requests |
+
+If a step fails, the alert shows Dropbox's error. `missing_scope` means you need to enable the
+permission and press Connect again, because old tokens don't get new scopes. A
+`redirect_uri` mismatch means the URI in the console isn't exactly the app URL.
+
+## Key edits (2026-11, what was unfinished in 2023)
+
+- **"Get List" showed nothing.** Its result area (`div10`) was hidden on load and never shown. It
+  now renders a table of title, destination, file count, open/closed and link.
+- **The token step always failed.** Authorize sent Dropbox an Azure `/v1/callback` URL (which didn't
+  exist), and the token exchange sent `localhost`. Dropbox needs both to match exactly. Both now use
+  the app root, or `DROPBOX_REDIRECT_URI` if it is set.
+- **`?code=` was cut out of the URL at a fixed character offset**, which only worked on
+  `localhost:8080`. It's now read by name, and removed from the address bar after use
+  (it is single-use).
+- **Errors are visible.** Dropbox's JSON error and status are passed to the page instead of a bare HTTP 500.
+- **Credentials** come from environment variables.
+- **Cleanup:** removed the dead Dropbox API v1 methods (Dropbox retired that API) and the
+  commented-out debug code. Repeated request code is merged into `postJson` and `readResponse`.
+
+Compile-checked only. It has not been run against live Dropbox in 2026.
+
+## Nice to do
+
+- **PKCE login: no app secret at all.** Dropbox supports OAuth with PKCE (`code_challenge` /
+  `code_verifier`). The secret is no longer needed and only the public app key remains. This is the
+  modern way for browser apps and removes the "credentials in GitHub" problem completely.
+- **List files, not file requests.** "Get List" shows file *requests* (upload links you made for
+  other people), so a normal account usually shows none. `2/files/list_folder` with
+  `{"path": "/MyDBoxClient_App01_files/images"}` would show the uploaded image, which is more
+  useful.
+- **Keep the token server-side** in the `HttpSession` instead of sending it back and forth through JS.
+- **Upload any file:** add a file `<input>` instead of the fixed `image_initial.png`.
+- **Deploy to Azure:** the 2023 attempt used a GitHub Actions workflow (in history,
+  `2_DropBoxAPI_vaww2/.github/workflows/`). It failed partly because the pom was in a subfolder
+  and the workflow built the repo root. Put the app settings `DROPBOX_*` and `DROPBOX_REDIRECT_URI`
+  (`https://<site>.azurewebsites.net/`) in Azure, and add that URI in the Dropbox console.
+- **Jakarta / Tomcat 10:** rename `javax.servlet` to `jakarta.servlet` and update the dependency.

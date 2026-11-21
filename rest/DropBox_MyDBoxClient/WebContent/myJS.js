@@ -98,7 +98,6 @@ function doQuery2()
 {
 	
 	window.document.getElementById('div3').style.display = 'none';
-//	window.document.getElementById('div3').style.visibility = 'hidden';
 	var q_str = 'reqType=doQuery2';
 	q_str = q_str+'&access_token='+access_token;
 	q_str = q_str+'&account_id='+account_id;
@@ -113,8 +112,6 @@ function doQuery2_back(result)
   	json_obj = JSON.parse(json);
   	var html_cont=""; 
   	
-//alert(json_obj.access_token);
-//  	access_token = json_obj.access_token;
   	html_cont = fromObjToTable(json_obj);
      
     window.document.getElementById('div5').innerHTML=html_cont;
@@ -145,12 +142,10 @@ function fromObjToTable(obj){
 
 function doQuery3_()
 {
-//alert('doQuery3_...');
 
 
 	
 	window.document.getElementById('div5').style.display = 'none';
-//	window.document.getElementById('div5').style.visibility = 'hidden';
     
 	uploadFilePath = "images/image_initial.png";
 	var html_cont="<table><tr><td><table><tr><td align='left'><i>Initial image</i>: "+uploadFilePath+"</td></tr><tr><td align='left'><img src='"+uploadFilePath+"' style='width:200px;height:200px;'></td></tr></table></td><td><table><tr><td></td></tr><tr><td></td></tr></table></td></tr></table>"; 
@@ -164,7 +159,6 @@ function doQuery3_()
 
 function doQuery3()
 {
-//alert('doQuery3...');
 
 
 	
@@ -182,7 +176,6 @@ function doQuery3()
 function doQuery3_back(result)
 {
 
-//alert('result3:'+result);
 
 
 	
@@ -191,7 +184,6 @@ function doQuery3_back(result)
   	var html_c=""; 
   	html_c = fromObjToTable(json_obj);
   	
-//  	var html_cont="<table><tr><tb><table><tr><td align='left'><i>Initial image</i>: "+uploadFilePath+"</td></tr><tr><td align='left'><img src='"+uploadFilePath+"' style='width:200px;height:200px;'></td></tr></table></td><td>"+html_c+"</td></tr></table>"; 
   	var html_cont="<table><tr><td><table><tr><td align='left'><i>Initial image</i>: "+uploadFilePath+"</td></tr><tr><td align='left'><img src='"+uploadFilePath+"' style='width:200px;height:200px;'></td></tr></table></td><td><table><tr><td><i>Uploaded image</i>: image_initial_uploaded.png</td></tr><tr><td>"+html_c+"</td></tr></table></td></tr></table>"; 
     window.document.getElementById('div7').innerHTML=html_cont;
     
@@ -205,7 +197,6 @@ function doQuery3_back(result)
 
 function doQuery4()
 {
-//alert('doQuery4...');
 
 	var q_str = 'reqType=doQuery4';
 	q_str = q_str+'&access_token='+access_token;
