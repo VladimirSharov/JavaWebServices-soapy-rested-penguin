@@ -1,5 +1,7 @@
 # SOAP Number Conversion Client
 
+> Other 2023 SOA course projects (SOAP and REST) are in [`soap/`](soap/) and [`rest/`](rest/). See [PROJECTS.md](PROJECTS.md).
+
 A 2023 university lab from a service-oriented architecture course (`2023_SOA_L1_ClientToRemoteWS_NC`). It's a Java
 web app that **consumes a public SOAP web service** and exposes it through a servlet and an
 AJAX page.
