@@ -7,6 +7,7 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>16</maven.compiler.release>
+    <exec.mainClass>myServlets.RunServlets</exec.mainClass>
     <jetty.version>9.4.56.v20240826</jetty.version>
   </properties>
 
@@ -17,13 +18,20 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.13.0</version>
       </plugin>
-      <!-- ./mvnw compile exec:java  ->  embedded Jetty on http://localhost:1234/ -->
+      <!-- ./mvnw compile exec:exec  ->  embedded Jetty on http://localhost:1234/ -->
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>
         <version>3.5.0</version>
+        <!-- exec:exec starts a separate JVM (like a real deployment). exec:java would run inside
+             Maven's JVM, where the server threads can't see the project's libraries. -->
         <configuration>
-          <mainClass>myServlets.RunServlets</mainClass>
+          <executable>java</executable>
+          <arguments>
+            <argument>-classpath</argument>
+            <classpath/>
+            <argument>${exec.mainClass}</argument>
+          </arguments>
         </configuration>
       </plugin>
     </plugins>

@@ -7,6 +7,8 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>16</maven.compiler.release>
+    <!-- default program for exec:exec; the client overrides it with -Dexec.mainClass=ws.Client -->
+    <exec.mainClass>ws.Exporter</exec.mainClass>
   </properties>
 
   <build>
@@ -16,13 +18,21 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.13.0</version>
       </plugin>
-      <!-- ./mvnw compile exec:java  ->  WSDL at http://localhost:8080/MySimpleWS/addService?wsdl -->
+      <!-- server: ./mvnw compile exec:exec
+           client: ./mvnw compile exec:exec -Dexec.mainClass=ws.Client -->
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>
         <version>3.5.0</version>
+        <!-- exec:exec starts a separate JVM (like a real deployment). exec:java would run inside
+             Maven's JVM, where the server threads can't see the project's libraries. -->
         <configuration>
-          <mainClass>ws.Exporter</mainClass>
+          <executable>java</executable>
+          <arguments>
+            <argument>-classpath</argument>
+            <classpath/>
+            <argument>${exec.mainClass}</argument>
+          </arguments>
         </configuration>
       </plugin>
     </plugins>
@@ -37,7 +47,7 @@
     <dependency>
       <groupId>com.sun.xml.ws</groupId>
       <artifactId>jaxws-rt</artifactId>
-      <version>4.0.0</version>
+      <version>4.0.3</version>
     </dependency>
   </dependencies>
 </project>

@@ -11,8 +11,8 @@ Maven into your user folder on first use. GitHub Actions builds every project on
 | Project | Run | Then open |
 |---|---|---|
 | root (NumberConversion) | `./mvnw jetty:run` | http://localhost:8080/NumberConversion/ |
-| SimpleSOAP_arithmetic | `./mvnw -f soap/SimpleSOAP_arithmetic/pom.xml compile exec:java` | http://localhost:8080/MySimpleWS/addService?wsdl |
-| LibraryManagment_Jetty | `./mvnw -f soap/LibraryManagment_Jetty/pom.xml compile exec:java` | http://localhost:1234/searchPublication?searchString=... |
+| SimpleSOAP_arithmetic | `./mvnw -f soap/SimpleSOAP_arithmetic/pom.xml compile exec:exec` | http://localhost:8080/MySimpleWS/addService?wsdl |
+| LibraryManagment_Jetty | `./mvnw -f soap/LibraryManagment_Jetty/pom.xml compile exec:exec` | http://localhost:1234/searchPublication?searchString=... |
 | WeatherAPI_Exercise | `./mvnw -f rest/WeatherAPI_Exercise/pom.xml jetty:run` | http://localhost:8080/Weather/ |
 | DropBox_MyDBoxClient | `./mvnw -f rest/DropBox_MyDBoxClient/pom.xml jetty:run` | http://localhost:8080/MyDBoxClient/ |
 
@@ -33,12 +33,14 @@ A wsimport client for dataaccess.com `NumberToWords` / `NumberToDollars`, with a
 page. JAX-WS 2.3, Tomcat 9. Details and to-do list are in [README.md](README.md).
 
 ### `soap/SimpleSOAP_arithmetic`: publish a SOAP service
-`@WebService AddServiceImpl.add(a, b)`, published by `Exporter.main` with `Endpoint.publish`.
-Jakarta XML WS 4.0, Java 16+. No server needed.
-- **Key steps:** run `ws.Exporter`, then open `http://localhost:8080/MySimpleWS/addService?wsdl`.
-  Test with SoapUI or a wsimport client.
-- **Nice to do:** add more operations (subtract, divide with a SOAP fault on divide-by-zero), then
-  consume it from the root project instead of the public service.
+`AddService` (the contract interface), `AddServiceImpl` (the server code), published by
+`Exporter.main` with `Endpoint.publish`. `Client` calls it over the network. Jakarta XML WS 4.0,
+Java 16+. No application server needed.
+- **Key steps:** start the server (table above), open the WSDL, then run the client in a second
+  terminal: `./mvnw -f soap/SimpleSOAP_arithmetic/pom.xml exec:exec -Dexec.mainClass=ws.Client`
+- **Exercise (open):** [EXERCISE.md](soap/SimpleSOAP_arithmetic/EXERCISE.md) adds `divide` with a
+  SOAP fault on divide-by-zero, in three places: contract, server, client.
+- **Nice to do:** consume it from the root project instead of the (now offline) public service.
 
 ### `soap/LibraryManagment_Jetty`: REST facade over SOAP
 Embedded Jetty on port 1234 (`RunServlets.main`):
