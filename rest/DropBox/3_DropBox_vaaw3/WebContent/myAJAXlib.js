@@ -63,7 +63,8 @@ function doAjax(url,query,callback,reqtype,getxml)
       							}
     							doCallback(callback, item);
     						}else{
-      							eval(alert(myreq.status));
+      							// Show Dropbox's own error text (e.g. missing_scope, expired token), not just the code.
+      							alert('Request failed (HTTP ' + myreq.status + '):\n' + myreq.responseText);
     						}
  						}
 					}

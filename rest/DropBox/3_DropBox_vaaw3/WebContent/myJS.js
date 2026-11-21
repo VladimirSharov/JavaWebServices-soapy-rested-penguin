@@ -14,7 +14,15 @@ function customize(){
 	window.document.getElementById('div8').style.display = 'none';
 	window.document.getElementById('div10').style.display = 'none';
 	
-	if(window.location.href.substring(35).length > 0){
+	// Dropbox redirects back with ?code=... (or ?error=... if the user pressed Cancel).
+	// Read the parameter by name instead of cutting the URL at a fixed position,
+	// so the page works under any host / context path (localhost or Azure).
+	var params = new URLSearchParams(window.location.search);
+	if(params.get('error')){
+		alert('Dropbox authorization failed: ' + (params.get('error_description') || params.get('error')));
+	}
+
+	if(getAuthCode()){
 		window.document.getElementById('b1').disabled = true;
 		window.document.getElementById('b2').disabled = false;
 
@@ -25,6 +33,11 @@ function customize(){
 		
 	}
 
+}
+
+function getAuthCode()
+{
+	return new URLSearchParams(window.location.search).get('code');
 }
 
 function doQuery()
@@ -45,8 +58,9 @@ function doQuery1()
 {
 	var q_str = 'reqType=doQuery1';
 
-    if(window.location.href.substring(41).length>0){
-	q_str = q_str+'&code='+window.location.href.substring(41);
+    var code = getAuthCode();
+    if(code){
+	q_str = q_str+'&code='+encodeURIComponent(code);
 	doAjax('DBoxClientMediator',q_str,'doQuery1_back','post',0);
     }else alert('Please connect first...');
 }
@@ -72,6 +86,10 @@ function doQuery1_back(result)
     window.document.getElementById('b2').disabled = true;
 	window.document.getElementById('b3').disabled = false;
 	window.document.getElementById('b6').disabled = false;
+
+	// The authorization code is single-use: drop it from the address bar so a
+	// page reload does not try to exchange it again.
+	window.history.replaceState(null, '', window.location.pathname);
 
 }
 
@@ -198,14 +216,34 @@ function doQuery4()
 function doQuery4_back(result)
 {
 
-  	var json = result;
-  	json_obj = JSON.parse(json);
-  	var html_cont=""; 
-  	
-//alert(json_obj.access_token);
-//  	access_token = json_obj.access_token;
-  	html_cont = fromObjToTable(json_obj);
-     
+  	var json_obj = JSON.parse(result);
+  	var requests = json_obj.file_requests || [];
+  	var html_cont = "";
+
+  	if(requests.length == 0){
+  		html_cont = "<p><i>No file requests found in this Dropbox account.</i></p>";
+  	}else{
+  		html_cont = "<table border='1' cellpadding='4'><tr><th>Title</th><th>Destination</th><th>Files</th><th>Open</th><th>Link</th></tr>";
+  		for(var i = 0; i < requests.length; i++){
+  			var r = requests[i];
+  			html_cont = html_cont + "<tr><td>" + escapeHtml(r.title) + "</td><td>" + escapeHtml(r.destination)
+  				+ "</td><td>" + r.file_count + "</td><td>" + (r.is_open ? "yes" : "no")
+  				+ "</td><td><a href='" + escapeHtml(r.url) + "' target='_blank'>open</a></td></tr>";
+  		}
+  		html_cont = html_cont + "</table>";
+  	}
+  	if(json_obj.has_more){
+  		html_cont = html_cont + "<p><i>More file requests exist than shown.</i></p>";
+  	}
+
+    // div10 is hidden in customize(); it has to be shown or the list never appears.
     window.document.getElementById('div10').innerHTML=html_cont;
-    
+    window.document.getElementById('div10').style.display = 'block';
+}
+
+function escapeHtml(value)
+{
+	return String(value == null ? '' : value)
+		.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
