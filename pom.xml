@@ -4,44 +4,71 @@
   <artifactId>2023_SOA_L1_ClientToRemoteWS_NC</artifactId>
   <version>0.0.1-SNAPSHOT</version>
   <packaging>war</packaging>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>16</maven.compiler.release>
+  </properties>
+
   <build>
     <plugins>
       <plugin>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.8.1</version>
-        <configuration>
-          <release>16</release>
-        </configuration>
+        <version>3.13.0</version>
       </plugin>
       <plugin>
         <artifactId>maven-war-plugin</artifactId>
-        <version>3.2.3</version>
+        <version>3.4.0</version>
       </plugin>
-      <plugin> 
-        <groupId>org.codehaus.mojo</groupId>
-        <artifactId>jaxws-maven-plugin</artifactId>
-        <version>2.6</version>
-        <executions> 
-          <execution> 
-            <id>wsimport-from-jdk</id>
-            <goals>
-              <goal>wsimport</goal>
-            </goals>
-          </execution>
-        </executions>
+      <!-- ./mvnw jetty:run  ->  http://localhost:8080/NumberConversion/ -->
+      <plugin>
+        <groupId>org.eclipse.jetty</groupId>
+        <artifactId>jetty-maven-plugin</artifactId>
+        <version>9.4.56.v20240826</version>
         <configuration>
-          <wsdlUrls>
-            <wsdlUrl>https://www.dataaccess.com/webservicesserver/numberconversion.wso?WSDL</wsdlUrl> 
-          </wsdlUrls>
-          <keep>true</keep> 
-          <packageName>com.soap.ws.client</packageName> 
-          <sourceDestDir>src/main/java</sourceDestDir>
+          <webApp>
+            <contextPath>/NumberConversion</contextPath>
+          </webApp>
         </configuration>
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- The client stubs in src/main/java/com/soap/ws/client are generated from the remote WSDL
+         and committed. Regenerate them (e.g. after the service contract changes) with:
+         ./mvnw -Pwsimport generate-sources -->
+    <profile>
+      <id>wsimport</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>com.sun.xml.ws</groupId>
+            <artifactId>jaxws-maven-plugin</artifactId>
+            <version>2.3.7</version>
+            <executions>
+              <execution>
+                <goals>
+                  <goal>wsimport</goal>
+                </goals>
+              </execution>
+            </executions>
+            <configuration>
+              <wsdlUrls>
+                <wsdlUrl>https://www.dataaccess.com/webservicesserver/numberconversion.wso?WSDL</wsdlUrl>
+              </wsdlUrls>
+              <keep>true</keep>
+              <packageName>com.soap.ws.client</packageName>
+              <sourceDestDir>src/main/java</sourceDestDir>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+
   <dependencies>
-  	<dependency>
+    <dependency>
       <groupId>javax.servlet</groupId>
       <artifactId>javax.servlet-api</artifactId>
       <version>3.1.0</version>
@@ -49,9 +76,8 @@
     </dependency>
     <dependency>
       <groupId>com.sun.xml.ws</groupId>
-      <artifactId>jaxws-ri</artifactId>
-      <version>2.3.1</version>
-      <type>pom</type>
+      <artifactId>jaxws-rt</artifactId>
+      <version>2.3.7</version>
     </dependency>
   </dependencies>
 </project>

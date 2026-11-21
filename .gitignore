@@ -2,3 +2,8 @@ target/
 *.class
 *.war
 .vscode/
+# Eclipse metadata (projects are plain Maven; open the folder in VS Code / IntelliJ)
+.classpath
+.project
+.settings/
+build/

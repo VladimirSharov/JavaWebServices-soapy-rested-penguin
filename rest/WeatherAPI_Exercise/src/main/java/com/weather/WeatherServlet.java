@@ -28,9 +28,13 @@ public class WeatherServlet extends HttpServlet {
     private void processRequest(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String apiKey = request.getParameter("apiKey");
-        String coordinates = request.getParameter("coordinates");
+        // The page sends "q". The 2023 code read "coordinates", got null and never noticed:
+        // a plain HTTP/JSON API has no contract to catch a renamed parameter.
+        String place = request.getParameter("q");
 
-        String urlString = "http://api.weatherapi.com/v1/current.json?key=" + apiKey + "&q=" + coordinates + "&aqi=no";
+        String urlString = "https://api.weatherapi.com/v1/current.json?key="
+                + java.net.URLEncoder.encode(String.valueOf(apiKey), "UTF-8")
+                + "&q=" + java.net.URLEncoder.encode(String.valueOf(place), "UTF-8") + "&aqi=no";
         URL url = new URL(urlString);
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod("GET");

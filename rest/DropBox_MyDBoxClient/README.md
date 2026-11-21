@@ -27,15 +27,18 @@ secret in the Dropbox App Console, and delete or clean that repo.
    - Permissions tab: `account_info.read`, `files.content.write`, `file_requests.read`, then Submit.
    - Settings tab: add Redirect URI `http://localhost:8080/MyDBoxClient/`
    - Copy the App key and App secret. Generate a new secret if the old one leaked.
-2. **Tomcat 9** (not 10+, the code uses `javax.servlet`). Set environment variables, for example in
-   `bin/setenv.bat`:
+2. **Set the credentials** in the terminal you run from (they are never committed):
    ```
-   set DROPBOX_APP_KEY=...
-   set DROPBOX_APP_SECRET=...
+   # PowerShell
+   $env:DROPBOX_APP_KEY="..."; $env:DROPBOX_APP_SECRET="..."
+   # Git Bash
+   export DROPBOX_APP_KEY=... DROPBOX_APP_SECRET=...
    ```
-   In Eclipse: Servers → Tomcat → Open launch configuration → Environment.
-3. **Build and deploy:** `mvn package`, then deploy `target/MyDBoxClient-0.0.1-SNAPSHOT.war`. Or run it
-   from Eclipse with "Run on Server".
+3. **Run** from the repo root (no Eclipse or Tomcat needed; you only need a JDK):
+   ```
+   ./mvnw -f rest/DropBox_MyDBoxClient/pom.xml jetty:run
+   ```
+   Or `./mvnw ... package` builds the WAR for Tomcat 9 (not 10+, the code uses `javax.servlet`).
 4. **Use it:** open `http://localhost:8080/MyDBoxClient/` and press the buttons in order:
 
    | Button | `reqType` | What happens |

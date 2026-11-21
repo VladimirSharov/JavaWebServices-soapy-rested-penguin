@@ -41,16 +41,21 @@ SOAP faults for validation errors, WS-Security / signed messages for finance, sc
 running departments as separate deployments, and comparing with REST for the same flow.
 
 ## To do
-1. Get it building again: Java 11+, Maven, Tomcat 9. `mvn package` → deploy the WAR. Confirm the
-   remote WSDL still responds.
+1. ~~Get it building again.~~ Done 2026-11: `./mvnw jetty:run`, no Eclipse or Tomcat. The remote
+   WSDL did **not** respond (connection reset), so step 2's error handling matters.
 2. Cache the `NumberConversionSoapType` port; validate input; return proper error messages.
 3. Publish at least one own SOAP service (start with Accounting) and consume it from the servlet.
 4. Add the second department and the double-check comparison.
 5. Optional: migrate to Jakarta EE (`jakarta.xml.ws`) for Tomcat 10+.
 
 ## Run
+You need a JDK (11+). No Maven install and no Eclipse: `mvnw` downloads Maven on first use.
 ```
-mvn clean package     # regenerates stubs from the remote WSDL, builds the WAR
+./mvnw jetty:run                     # starts the app: http://localhost:8080/NumberConversion/
+./mvnw package                       # builds target/*.war (for Tomcat 9)
+./mvnw -Pwsimport generate-sources   # regenerate client stubs from the remote WSDL
 ```
-Deploy `target/*.war` to Tomcat 9 and open `http://localhost:8080/<context>/`.
-Or run `testing.NC_test` as a plain Java app for a quick check.
+On Windows cmd/PowerShell use `mvnw` instead of `./mvnw`.
+
+As of 2026-11 the public dataaccess.com service resets connections, so conversions fail with
+HTTP 500. That shows the "no error handling when the remote service is down" issue in practice.

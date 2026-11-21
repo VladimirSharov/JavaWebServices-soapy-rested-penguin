@@ -3,28 +3,41 @@
   <groupId>2023_SOA_L2_01_ws_jp</groupId>
   <artifactId>2023_SOA_L2_01_ws_jp</artifactId>
   <version>0.0.1-SNAPSHOT</version>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>16</maven.compiler.release>
+  </properties>
+
   <build>
     <sourceDirectory>src</sourceDirectory>
     <plugins>
       <plugin>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.8.1</version>
+        <version>3.13.0</version>
+      </plugin>
+      <!-- ./mvnw compile exec:java  ->  WSDL at http://localhost:8080/MySimpleWS/addService?wsdl -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.5.0</version>
         <configuration>
-          <release>16</release>
+          <mainClass>ws.Exporter</mainClass>
         </configuration>
       </plugin>
     </plugins>
   </build>
+
   <dependencies>
     <dependency>
-		<groupId>jakarta.xml.ws</groupId>
-		<artifactId>jakarta.xml.ws-api</artifactId>
-		<version>4.0.0</version>
-	</dependency>
-	<dependency>
-		<groupId>com.sun.xml.ws</groupId>
-		<artifactId>jaxws-rt</artifactId>
-		<version>4.0.0</version>    
-	</dependency>
-  </dependencies>	
+      <groupId>jakarta.xml.ws</groupId>
+      <artifactId>jakarta.xml.ws-api</artifactId>
+      <version>4.0.0</version>
+    </dependency>
+    <dependency>
+      <groupId>com.sun.xml.ws</groupId>
+      <artifactId>jaxws-rt</artifactId>
+      <version>4.0.0</version>
+    </dependency>
+  </dependencies>
 </project>
