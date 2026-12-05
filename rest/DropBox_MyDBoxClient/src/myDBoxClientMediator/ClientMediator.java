@@ -68,7 +68,13 @@ public class ClientMediator {
 			body = "{\"error\": \"HTTP " + status + "\", \"error_summary\": \""
 					+ body.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
 		}
-		System.out.println("Dropbox HTTP " + status + ": " + body);
+		// Log errors in full (they say what is wrong), but never a successful body:
+		// the token response contains the access token, and terminals and logs get copied around.
+		if (status >= 400) {
+			System.out.println("Dropbox HTTP " + status + ": " + body);
+		} else {
+			System.out.println("Dropbox HTTP " + status + " OK (" + body.length() + " bytes, not logged)");
+		}
 		queryResult = body;
 	}
 
