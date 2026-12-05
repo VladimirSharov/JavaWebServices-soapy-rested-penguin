@@ -27,7 +27,13 @@ secret in the Dropbox App Console, and delete or clean that repo.
    - Permissions tab: `account_info.read`, `files.content.write`, `file_requests.read`, then Submit.
    - Settings tab: add Redirect URI `http://localhost:8080/MyDBoxClient/`
    - Copy the App key and App secret. Generate a new secret if the old one leaked.
-2. **Set the credentials** in the terminal you run from (they are never committed):
+2. **Easiest:** copy `.env.example` to `.env` in this folder, fill in the two values, then from the
+   repo root run
+   `powershell -ExecutionPolicy Bypass -File rest\DropBox_MyDBoxClient\run-dropbox.ps1`.
+   It loads `.env` into the app's process only (Java can't read `.env` by itself), prints only the
+   variable names, and starts the app. `.env` is ignored by git. That replaces steps 2–3 below.
+
+   **Or by hand:** set the credentials in the terminal you run from (they are never committed):
    ```
    # PowerShell
    $env:DROPBOX_APP_KEY="..."; $env:DROPBOX_APP_SECRET="..."
