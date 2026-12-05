@@ -47,9 +47,18 @@ public class DBoxClientMediator extends HttpServlet {
 
 	private static final SecureRandom RANDOM = new SecureRandom();
 
+	/**
+	 * Only thumbnails may be fetched with GET (an <img src> can only do GET). Every action that
+	 * changes something needs POST: another website could make the browser open a GET link to this
+	 * app (with the session cookie), but browsers don't send the cookie on cross-site POSTs.
+	 */
 	@Override
 	protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-		doPost(request, response);
+		if ("thumb".equals(request.getParameter("reqType"))) {
+			doPost(request, response);
+		} else {
+			writeError(response, 405, "Use POST for this request.");
+		}
 	}
 
 	@Override
