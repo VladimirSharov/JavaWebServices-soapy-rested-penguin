@@ -118,6 +118,29 @@ gallery of the `images/` folder instead of file requests. Every button is locked
 runs. Then: card 0 (app credentials check/enter), no-cache headers (a stale cached script had broken
 the Connect button), and CSRF protection (POST + `X-Tether` header).
 
+## Next (planned 2026-12-05, in this order)
+
+1. **Architecture page with diagrams** (`ARCHITECTURE.md`, Mermaid diagrams that GitHub and VS Code
+   draw automatically):
+   - the big picture: browser ↔ Tether servlet ↔ Dropbox
+   - the login flow: Connect → Dropbox login → code + state → token → session
+   - where secrets live: `.env` → server memory → session, and what the page never sees
+   - the security layers: gatekeeper, `X-Tether` header, app-folder limit, state check, escaping
+
+   Later: tutorial screenshots in this README, and the loading animation from the icon.
+2. **Image lab:** a servlet that downloads an image from Dropbox (`files/download`), changes its
+   pixels with Java's built-in `ImageIO` / `BufferedImage`, and shows the result or uploads it back.
+   Transforms, each offered on the gallery thumbnails:
+   - invert colours (warm-up)
+   - the **ECB penguin**: AES-ECB vs CBC on the raw pixels, not on the PNG file
+   - a pixel shuffle with a key (reversible; a colour histogram shows it isn't encryption)
+
+   **Exercise:** a duplicate check with Dropbox's `content_hash`. Split the file into 4 MB blocks,
+   SHA-256 each block, then SHA-256 the joined block hashes. Compare with the `content_hash` in the
+   folder list and skip the upload if they're equal. (Same name + same content is already no
+   duplicate in Dropbox; same content under a different name needs the hash.)
+3. **Red section: "bad practice" demo mode** (details under Nice to do below).
+
 ## Nice to do
 
 - **"Bad practice" demo mode** (the user's idea, off by default): a switch that disables one check,
