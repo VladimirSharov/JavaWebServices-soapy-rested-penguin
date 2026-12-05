@@ -18,8 +18,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * The mediator between the page (myJS.js) and Dropbox. The page sends reqType = connect, token,
- * status, disconnect, account, uploadSamples, uploadFile, list or thumb.
+ * The mediator between the page (myJS.js) and Dropbox. The page sends reqType = credStatus, credSet,
+ * connect, token, status, disconnect, account, uploadSamples, uploadFile, list or thumb.
  *
  * The Dropbox access token is kept in the user's server-side session. The page never sees it, and a
  * page reload keeps the user connected until the token expires.
@@ -48,9 +48,10 @@ public class DBoxClientMediator extends HttpServlet {
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	/**
-	 * Only thumbnails may be fetched with GET (an <img src> can only do GET). Every action that
-	 * changes something needs POST: another website could make the browser open a GET link to this
-	 * app (with the session cookie), but browsers don't send the cookie on cross-site POSTs.
+	 * Only thumbnails may be fetched with GET (an <img src> can only do GET). Every other action
+	 * needs POST plus the X-Tether header (checked in doPost): another website can open links or
+	 * submit forms to this app, and some browsers (Firefox) even send the session cookie along,
+	 * but a website can't add a custom header to a request to another site.
 	 */
 	@Override
 	protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
@@ -64,11 +65,20 @@ public class DBoxClientMediator extends HttpServlet {
 	@Override
 	protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
 		String reqType = request.getParameter("reqType");
+		// Cross-site request forgery protection: only our own page sends this header.
+		if (!"thumb".equals(reqType) && !"1".equals(request.getHeader("X-Tether"))) {
+			writeError(response, 403, "Missing X-Tether header (requests must come from the Tether page).");
+			return;
+		}
 		HttpSession session = request.getSession();
 		ClientMediator dropbox = new ClientMediator(redirectUri(request));
 
 		try {
-			if ("connect".equals(reqType)) {
+			if ("credStatus".equals(reqType)) {
+				writeJson(response, 200, credentialsStatus());
+			} else if ("credSet".equals(reqType)) {
+				setCredentials(request, response);
+			} else if ("connect".equals(reqType)) {
 				connect(session, dropbox, response);
 			} else if ("token".equals(reqType)) {
 				finishLogin(request, session, dropbox, response);
@@ -94,6 +104,70 @@ public class DBoxClientMediator extends HttpServlet {
 			e.printStackTrace();
 			writeError(response, 500, "Server error (" + e.getClass().getSimpleName() + "), see server log");
 		}
+	}
+
+	// ---------------------------------------------------------------- card 0: app credentials
+
+	/** Whether the app key/secret are set, where from, and whether Dropbox accepts them. Never the values. */
+	private JSONObject credentialsStatus() throws IOException {
+		if (!AppCredentials.isSet()) {
+			return new JSONObject().put("set", false);
+		}
+		if ("unchecked".equals(AppCredentials.check())) {
+			int status = ClientMediator.checkApp(AppCredentials.key(), AppCredentials.secret());
+			if (status == 200) {
+				AppCredentials.setCheck("ok");
+			} else if (status == 400 || status == 401) {
+				AppCredentials.setCheck("invalid");
+			}
+			// other answers (Dropbox unreachable etc.) stay "unchecked" and are retried next time
+		}
+		return new JSONObject().put("set", true).put("source", AppCredentials.source())
+				.put("check", AppCredentials.check());
+	}
+
+	/**
+	 * Card 0 form: use an app key + secret entered on the page. Only from this computer, only if
+	 * Dropbox confirms them, and only in memory (they're gone when the server stops).
+	 */
+	private void setCredentials(HttpServletRequest request, HttpServletResponse response) throws IOException {
+		if (!isFromThisComputer(request)) {
+			writeError(response, 403, "App credentials can only be changed from this computer.");
+			return;
+		}
+		String key = trimmed(request.getParameter("key"));
+		String secret = trimmed(request.getParameter("secret"));
+		if (!key.matches("[A-Za-z0-9]{5,100}") || !secret.matches("[A-Za-z0-9]{5,100}")) {
+			writeError(response, 400, "App key and secret are letters and digits only (copy them from the App Console).");
+			return;
+		}
+		int status = ClientMediator.checkApp(key, secret);
+		if (status == 200) {
+			AppCredentials.useFromPage(key, secret);
+			writeJson(response, 200, credentialsStatus());
+		} else if (status == 400 || status == 401) {
+			writeError(response, 400, "Dropbox rejected this app key / secret. Nothing was changed.");
+		} else {
+			writeError(response, 502, "Couldn't reach Dropbox to check them (HTTP " + status + "). Nothing was changed.");
+		}
+	}
+
+	/** True for 127.0.0.1, ::1 and other loopback addresses, in whatever notation the server reports them. */
+	private static boolean isFromThisComputer(HttpServletRequest request) {
+		String remote = request.getRemoteAddr();
+		if (remote == null) return false;
+		remote = remote.replace("[", "").replace("]", "");
+		int zone = remote.indexOf('%');
+		if (zone >= 0) remote = remote.substring(0, zone);
+		try {
+			return java.net.InetAddress.getByName(remote).isLoopbackAddress();   // an IP literal: no DNS lookup
+		} catch (java.net.UnknownHostException e) {
+			return false;
+		}
+	}
+
+	private static String trimmed(String value) {
+		return value == null ? "" : value.trim();
 	}
 
 	// ---------------------------------------------------------------- login and status

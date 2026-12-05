@@ -16,6 +16,7 @@ duplicates. They are in git history (commit `54489ce`).
 
 | Card | `reqType` | Dropbox call |
 |---|---|---|
+| 0 App credentials | `credStatus`, `credSet` (form, from this computer only) | `check/app`: validates key + secret without any user login |
 | 1 Connect | `connect`, then `token` automatically on return | `oauth2/authorize` (with a `state` check), `oauth2/token` |
 | (status line) | `status` | none: the server knows the token's expiry |
 | 1 Disconnect | `disconnect` | `auth/token/revoke`, and the session is cleared |
@@ -26,14 +27,29 @@ duplicates. They are in git history (commit `54489ce`).
 
 Files go to the app's own folder in Dropbox: **dropbox.com → All files → Apps → (your app) → images**.
 
+**Design decision: "App folder" app type.** Chosen when the app was created (it can't be changed
+later). Dropbox treats `Apps/<app>/` as the app's whole Dropbox: "/" in the API means that folder,
+and nothing outside it is reachable, whatever the code does. The permissions (scopes) decide *what*
+the app may do; the app type decides *where*.
+
+**Request protection.** Every action is a POST carrying the header `X-Tether: 1`, which only this
+page sends. Other websites can make the browser open links or submit forms to `localhost`, and
+Firefox even sends the session cookie along, but they can't add a custom header. Only thumbnails
+(`<img>`) use GET.
+
 ## How the credentials work
 
 | What | Where it lives | In GitHub? |
 |---|---|---|
 | **User login** (Dropbox username and password) | typed into Dropbox's own page; the app never sees it | never |
 | **Access token** | the server-side session (the page never sees it); expires after ~4 hours | never |
-| **App key** | environment variable `DROPBOX_APP_KEY` (from `.env`) | no |
-| **App secret** | environment variable `DROPBOX_APP_SECRET` (from `.env`) | **never** |
+| **App key** | `DROPBOX_APP_KEY` from `.env`, or entered in card 0 (memory only); shown in plain text | no |
+| **App secret** | `DROPBOX_APP_SECRET` from `.env`, or entered in card 0 (memory only); masked, never sent back to the page | **never** |
+
+Card 0 shows whether the key and secret are set, where they came from (`.env` or the page), and
+whether Dropbox accepts them. Values entered on the page are checked with Dropbox first: wrong ones
+are rejected and change nothing. They're accepted only from this computer, and gone when the server
+stops.
 
 The 2023 version had the key and secret hardcoded, and they are still in the old GitHub repo:
 rotate the secret in the Dropbox App Console, and delete or clean that repo.
@@ -99,15 +115,20 @@ reloads, and the page never sees it). Login finishes automatically with a `state
 status line with expiry and a Disconnect button that revokes the token, upload from the computer
 goes through the gatekeeper, sample animals can be chosen, and Get list became a thumbnail
 gallery of the `images/` folder instead of file requests. Every button is locked while its request
-runs.
+runs. Then: card 0 (app credentials check/enter), no-cache headers (a stale cached script had broken
+the Connect button), and CSRF protection (POST + `X-Tether` header).
 
 ## Nice to do
 
-- **Step 0 "App credentials" card** (the user's idea): before Connect, show whether the server has
-  an app key and secret (never their values), and check them with Dropbox's `2/check/app`
-  endpoint (app authentication, no user login needed). Green mark if valid. If they're missing or
-  invalid, offer a form to enter them, kept in server memory only, never on disk, and accepted only
-  from localhost. Add a help section on where to get them (App Console → Settings).
+- **"Bad practice" demo mode** (the user's idea, off by default): a switch that disables one check,
+  so the consequences become visible in a red card. For example, without the name check, a thumbnail
+  request for `../projects/pomo/dont-read-me.txt` reads a file outside `images/`. The test file
+  must be inside the app folder (`Apps/<app>/projects/pomo/`): the app type keeps everything else
+  out of reach even then, which is the second lesson. Known training apps doing this on purpose:
+  OWASP WebGoat (Java), Juice Shop, DVWA.
+- **Batch upload for many files:** `upload_session/start` + `upload_session/finish_batch_v2` commits
+  all files in one operation instead of one request per file. That avoids 429 (rate limit) and
+  `too_many_write_operations`.
 - **Image lab:** a servlet that downloads an image from Dropbox, transforms it, and shows/uploads the
   result. Invert colours, the ECB penguin (AES-ECB vs CBC on raw pixels), pixel shuffle with a key.
 - **Loading animation from the icon:** a line appears between the U's, the spark turns into a ball

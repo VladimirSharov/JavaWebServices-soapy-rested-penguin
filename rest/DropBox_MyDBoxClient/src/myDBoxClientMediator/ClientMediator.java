@@ -17,9 +17,7 @@ import org.json.JSONObject;
  */
 public class ClientMediator {
 
-	// Credentials come from the environment so they are never committed (see .env.example).
-	private static final String APP_KEY = envOr("DROPBOX_APP_KEY", "");
-	private static final String APP_SECRET = envOr("DROPBOX_APP_SECRET", "");
+	// The app key and secret live in AppCredentials (from .env, or entered on the page).
 
 	private String queryResult;
 	private int status = 200;
@@ -32,23 +30,39 @@ public class ClientMediator {
 		this.redirectURI = redirectURI;
 	}
 
-	private static String envOr(String name, String fallback) {
-		String value = System.getenv(name);
-		return (value == null || value.isEmpty()) ? fallback : value;
-	}
-
 	private static String enc(String value) {
 		return URLEncoder.encode(value, StandardCharsets.UTF_8);
 	}
 
 	/** True if the app key and secret are set (their values are never shown). */
 	public static boolean hasCredentials() {
-		return !APP_KEY.isEmpty() && !APP_SECRET.isEmpty();
+		return AppCredentials.isSet();
 	}
 
 	private void requireCredentials() throws IOException {
-		if (APP_KEY.isEmpty() || APP_SECRET.isEmpty()) {
-			throw new IOException("DROPBOX_APP_KEY / DROPBOX_APP_SECRET environment variables are not set");
+		if (!AppCredentials.isSet()) {
+			throw new IOException("The Dropbox app key / secret are not set");
+		}
+	}
+
+	/**
+	 * Asks Dropbox whether an app key + secret pair is valid (check/app uses "app authentication":
+	 * no user login needed). Returns the HTTP status: 200 = valid, 400/401 = rejected.
+	 */
+	public static int checkApp(String key, String secret) throws IOException {
+		String basic = java.util.Base64.getEncoder()
+				.encodeToString((key + ":" + secret).getBytes(StandardCharsets.UTF_8));
+		HttpURLConnection connection = (HttpURLConnection) new URL("https://api.dropboxapi.com/2/check/app").openConnection();
+		try {
+			connection.setRequestMethod("POST");
+			connection.setRequestProperty("Authorization", "Basic " + basic);
+			connection.setRequestProperty("Content-Type", "application/json");
+			send(connection, "{\"query\": \"tether\"}".getBytes(StandardCharsets.UTF_8));
+			int status = connection.getResponseCode();
+			System.out.println("Dropbox check/app: HTTP " + status);
+			return status;
+		} finally {
+			connection.disconnect();
 		}
 	}
 
@@ -107,15 +121,15 @@ public class ClientMediator {
 	/** The Dropbox login page address. "state" is checked when the user comes back (protects against forged logins). */
 	public String authorizeUrl(String state) throws IOException {
 		requireCredentials();
-		return "https://www.dropbox.com/oauth2/authorize?client_id=" + enc(APP_KEY)
+		return "https://www.dropbox.com/oauth2/authorize?client_id=" + enc(AppCredentials.key())
 				+ "&response_type=code&redirect_uri=" + enc(redirectURI) + "&state=" + enc(state);
 	}
 
 	/** Exchanges the single-use code from the login redirect for an access token. */
 	public void accessToken(String code) throws IOException {
 		requireCredentials();
-		String form = "code=" + enc(code) + "&grant_type=authorization_code&client_id=" + enc(APP_KEY)
-				+ "&client_secret=" + enc(APP_SECRET) + "&redirect_uri=" + enc(redirectURI);
+		String form = "code=" + enc(code) + "&grant_type=authorization_code&client_id=" + enc(AppCredentials.key())
+				+ "&client_secret=" + enc(AppCredentials.secret()) + "&redirect_uri=" + enc(redirectURI);
 		HttpURLConnection connection = (HttpURLConnection) new URL("https://api.dropbox.com/oauth2/token").openConnection();
 		try {
 			connection.setRequestMethod("POST");

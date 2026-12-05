@@ -74,6 +74,20 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 input[type=file] { max-width: 100%; }
 code { font-size: 13px; }
 
+.cred-line { color: var(--muted); }
+.cred-line.ok { color: var(--ok); }
+.cred-line.bad { color: var(--bad); }
+details summary { cursor: pointer; color: var(--text); margin: 6px 0; }
+.form { display: grid; gap: 8px; max-width: 420px; margin: 8px 0; }
+.form label { display: grid; gap: 3px; font-size: 14px; }
+.form label.inline { display: flex; align-items: center; gap: 6px; }
+.form input:not([type=checkbox]) {
+  font: inherit; padding: 6px 8px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+}
+.help { font-size: 13px; }
+a { color: inherit; }
+
 .result:empty { display: none; }
 .result { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--idle-bg); overflow-x: auto; }
 .result table { border-collapse: collapse; }

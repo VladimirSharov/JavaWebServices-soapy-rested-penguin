@@ -23,6 +23,25 @@
 
 <main>
   <section class="card">
+    <h2><span class="step">0</span> App credentials</h2>
+    <p id="credStatus" class="cred-line">Checking…</p>
+    <details id="credForm">
+      <summary>Enter or change the app key and secret</summary>
+      <div class="form">
+        <label>App key <input id="credKey" autocomplete="off" spellcheck="false"></label>
+        <label>App secret <input id="credSecret" type="password" autocomplete="off" spellcheck="false"></label>
+        <label class="inline"><input type="checkbox" id="credShow"> show the secret while typing</label>
+        <div class="actions"><button id="btnCredSave">Check and use</button></div>
+        <div id="credResult" class="result"></div>
+      </div>
+      <p class="help"><b>Where to find them:</b> <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a>
+        → your app → Settings → "App key" and "App secret" (press Show).
+        Values entered here are checked with Dropbox first, then kept in the server's memory until it stops.
+        They are never saved to disk. To keep them, put them in <code>.env</code> (see <code>.env.example</code>).</p>
+    </details>
+  </section>
+
+  <section class="card">
     <h2><span class="step">1</span> Connect</h2>
     <p>Log in with Dropbox and allow this app. Dropbox sends you back here, and the login finishes by itself.</p>
     <div class="actions">

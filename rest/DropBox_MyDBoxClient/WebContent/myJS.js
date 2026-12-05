@@ -8,6 +8,7 @@ const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 let expiresAt = 0;
 let countdown = null;
+let credentialsOk = false;   // card 0: Connect is possible only with working app credentials
 
 const $ = (id) => document.getElementById(id);
 
@@ -15,13 +16,17 @@ document.addEventListener('DOMContentLoaded', start);
 
 async function start() {
 	renderSamples();
-	applyConnectedState();   // until the server answers: only Connect is clickable
+	applyConnectedState();   // until the server answers, nothing that needs a token is clickable
+	$('btnCredSave').onclick = () => busy($('btnCredSave'), saveCredentials);
+	$('credShow').onchange = () => { $('credSecret').type = $('credShow').checked ? 'text' : 'password'; };
 	$('btnConnect').onclick = () => busy($('btnConnect'), connect);
 	$('btnDisconnect').onclick = () => busy($('btnDisconnect'), disconnect);
 	$('btnAccount').onclick = () => busy($('btnAccount'), showAccount);
 	$('btnUploadSamples').onclick = () => busy($('btnUploadSamples'), uploadSamples);
 	$('btnUploadFile').onclick = () => busy($('btnUploadFile'), uploadFile);
 	$('btnList').onclick = () => busy($('btnList'), listFiles);
+
+	await refreshCredentials();
 
 	// Coming back from the Dropbox login page: ?code=...&state=... (or ?error=... if cancelled)
 	const params = new URLSearchParams(location.search);
@@ -44,10 +49,15 @@ async function start() {
 
 // ---------------------------------------------------------------- talking to the servlet
 
-/** POSTs to the servlet and returns its JSON. Throws an Error with a readable message on failure. */
+/**
+ * POSTs to the servlet and returns its JSON. Throws an Error with a readable message on failure.
+ * Every request carries the X-Tether header: other websites can't add it, so the servlet knows the
+ * request really comes from this page (protection against cross-site request forgery).
+ */
 async function call(reqType, params = {}, options = {}) {
 	const query = new URLSearchParams({ reqType, ...params });
-	const response = await fetch(API + '?' + query, { method: 'POST', ...options });
+	const headers = { 'X-Tether': '1', ...(options.headers || {}) };
+	const response = await fetch(API + '?' + query, { method: 'POST', ...options, headers });
 	let data;
 	try {
 		data = await response.json();
@@ -116,6 +126,8 @@ function setStatus(status) {
 		countdown = setInterval(tick, 30 * 1000);
 	} else if (status.problem) {
 		setStatusText('● ' + status.problem, 'bad');
+	} else if (!credentialsOk) {
+		setStatusText('○ Not connected. Set up the app credentials first (card 0).', '');
 	} else {
 		setStatusText('○ Not connected. Press Connect.', '');
 	}
@@ -133,7 +145,7 @@ function applyConnectedState() {
 	document.querySelectorAll('.needs-token button, .needs-token input').forEach((el) => {
 		if (el.textContent !== 'working…') el.disabled = !connected;
 	});
-	if ($('btnConnect').textContent !== 'working…') $('btnConnect').disabled = connected;
+	if ($('btnConnect').textContent !== 'working…') $('btnConnect').disabled = connected || !credentialsOk;
 	if ($('btnDisconnect').textContent !== 'working…') $('btnDisconnect').disabled = !connected;
 }
 
@@ -141,6 +153,65 @@ function formatDuration(ms) {
 	const minutes = Math.ceil(ms / 60000);
 	const h = Math.floor(minutes / 60);
 	return (h > 0 ? h + 'h ' : '') + (minutes % 60) + 'm';
+}
+
+// ---------------------------------------------------------------- card 0: app credentials
+
+async function refreshCredentials() {
+	try {
+		showCredentials(await call('credStatus'));
+	} catch (e) {
+		credentialsOk = false;
+		setCredLine('✗ Could not ask the server: ' + e.message, 'bad', true);
+	}
+}
+
+function showCredentials(c) {
+	const where = c.source === 'page' ? 'entered on this page' : 'from .env';
+	if (!c.set) {
+		credentialsOk = false;
+		setCredLine('✗ No app key / secret on the server. Enter them below, or put them in .env and restart.', 'bad', true);
+	} else if (c.check === 'ok') {
+		credentialsOk = true;
+		setCredLine('✓ App key and secret (' + where + ') are valid.', 'ok', false);
+	} else if (c.check === 'invalid') {
+		credentialsOk = false;
+		setCredLine('✗ Dropbox rejected the app key / secret (' + where + '). Enter the correct ones below.', 'bad', true);
+	} else {
+		credentialsOk = true;   // set, but Dropbox couldn't be asked right now: let the user try
+		setCredLine('? App key and secret are set (' + where + '), but Dropbox could not be reached to check them.', '', false);
+	}
+	// Refresh the "not connected" hint (card 0 vs Connect), unless it shows a problem
+	if (!document.body.classList.contains('is-connected') && !$('status').classList.contains('bad')
+			&& $('status').textContent !== 'Checking connection…') {
+		setStatus({ connected: false });
+	}
+	applyConnectedState();
+}
+
+function setCredLine(text, kind, openForm) {
+	$('credStatus').textContent = text;
+	$('credStatus').className = 'cred-line' + (kind ? ' ' + kind : '');
+	$('credForm').open = openForm;
+}
+
+async function saveCredentials() {
+	const key = $('credKey').value.trim();
+	const secret = $('credSecret').value.trim();
+	if (!key || !secret) {
+		$('credResult').innerHTML = '<span class="bad">Enter both the app key and the app secret.</span>';
+		return;
+	}
+	$('credResult').textContent = 'Checking with Dropbox…';
+	try {
+		// In the request body, not the address: addresses end up in logs and browser history.
+		const c = await call('credSet', {}, { body: new URLSearchParams({ key, secret }) });
+		$('credSecret').value = '';
+		$('credResult').innerHTML = '';
+		showCredentials(c);
+	} catch (e) {
+		showError('credResult', e);
+	}
 }
 
 // ---------------------------------------------------------------- actions
