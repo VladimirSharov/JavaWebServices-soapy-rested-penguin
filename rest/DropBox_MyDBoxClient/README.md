@@ -1,4 +1,11 @@
-# MyDBoxClient: Dropbox API exercise
+# Tether: Dropbox API exercise (MyDBoxClient)
+
+*Tether*: two ends on one wire, almost touching. You and the cloud, connected through this app.
+The icon (`WebContent/images/icon.svg`) shows exactly that. The URL path stays `/MyDBoxClient/`,
+because it's the redirect URI registered in the Dropbox App Console.
+
+`sample-images/` holds flat-colour test images (penguin, cat, fish as PNG and JPG, with SVG
+sources) for the upload and image-transformation features.
 
 2023 SOA course exercise (TIES4560, task 2). It's a Java web app: an HTML/AJAX page talks to
 a server-side "mediator" servlet (`DBoxClientMediator`), and the servlet calls the Dropbox HTTP
@@ -98,6 +105,8 @@ What the errors mean (learned while testing):
 - **Upload any file:** add a file `<input>` instead of the fixed `image_initial.png`.
 - **Disable each button while its request is running**, so a quick double click can't send the
   single-use code twice.
+- **Loading animation from the icon:** a line appears between the U's, the spark turns into a ball
+  that bounces between their straight parts, then returns.
 - **Deploy to Azure:** the 2023 attempt used a GitHub Actions workflow (in history,
   `2_DropBoxAPI_vaww2/.github/workflows/`). It failed partly because the pom was in a subfolder
   and the workflow built the repo root. Put the app settings `DROPBOX_*` and `DROPBOX_REDIRECT_URI`

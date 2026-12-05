@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#1F4E79"/>
+  <!-- bubbles -->
+  <g fill="none" stroke="#9FD3F0" stroke-width="5">
+    <circle cx="410" cy="120" r="18"/><circle cx="440" cy="70" r="11"/><circle cx="392" cy="50" r="7"/>
+  </g>
+  <!-- seabed -->
+  <path d="M0 450 Q128 420 256 450 T512 450 V512 H0 Z" fill="#E3C98F"/>
+  <!-- tail -->
+  <path d="M110 256 L30 170 L45 256 L30 342 Z" fill="#F2B05E"/>
+  <!-- body -->
+  <ellipse cx="250" cy="256" rx="160" ry="100" fill="#3FB8AF"/>
+  <!-- stripes -->
+  <path d="M200 162 Q180 256 200 350 L232 354 Q212 256 232 158 Z" fill="#FFFFFF"/>
+  <path d="M290 160 Q272 256 290 352 L318 344 Q300 256 318 168 Z" fill="#FFFFFF"/>
+  <!-- fins -->
+  <path d="M230 160 Q260 100 320 150 Z" fill="#F2B05E"/>
+  <path d="M240 352 Q270 400 310 356 Z" fill="#F2B05E"/>
+  <!-- eye -->
+  <circle cx="360" cy="236" r="20" fill="#FFFFFF"/>
+  <circle cx="365" cy="236" r="10" fill="#1D2330"/>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#BFE3F2"/>
+  <ellipse cx="256" cy="470" rx="190" ry="40" fill="#E9F6FB"/>
+  <!-- flippers -->
+  <ellipse cx="148" cy="300" rx="34" ry="96" transform="rotate(18 148 300)" fill="#1D2330"/>
+  <ellipse cx="364" cy="300" rx="34" ry="96" transform="rotate(-18 364 300)" fill="#1D2330"/>
+  <!-- body and belly -->
+  <ellipse cx="256" cy="290" rx="120" ry="170" fill="#1D2330"/>
+  <ellipse cx="256" cy="320" rx="82" ry="130" fill="#FFFFFF"/>
+  <!-- face -->
+  <ellipse cx="256" cy="185" rx="78" ry="62" fill="#FFFFFF"/>
+  <circle cx="226" cy="175" r="16" fill="#1D2330"/>
+  <circle cx="286" cy="175" r="16" fill="#1D2330"/>
+  <circle cx="231" cy="170" r="5" fill="#FFFFFF"/>
+  <circle cx="291" cy="170" r="5" fill="#FFFFFF"/>
+  <path d="M236 200 L276 200 L256 232 Z" fill="#F29E38"/>
+  <!-- feet -->
+  <ellipse cx="210" cy="458" rx="42" ry="16" fill="#F29E38"/>
+  <ellipse cx="302" cy="458" rx="42" ry="16" fill="#F29E38"/>
+</svg>
