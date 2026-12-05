@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', start);
 
 async function start() {
 	renderSamples();
+	applyConnectedState();   // until the server answers: only Connect is clickable
 	$('btnConnect').onclick = () => busy($('btnConnect'), connect);
 	$('btnDisconnect').onclick = () => busy($('btnDisconnect'), disconnect);
 	$('btnAccount').onclick = () => busy($('btnAccount'), showAccount);
