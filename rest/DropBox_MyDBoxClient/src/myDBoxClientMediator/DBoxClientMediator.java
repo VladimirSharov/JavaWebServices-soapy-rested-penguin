@@ -20,6 +20,9 @@ import javax.servlet.http.HttpServletResponse;
 public class DBoxClientMediator extends HttpServlet {
 	private static final long serialVersionUID = 1L;
 
+	/** The only server file the upload button may send (until uploading from the computer exists). */
+	private static final String UPLOADABLE_FILE = "images/image_initial.png";
+
 	protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
 		doPost(request,response);
 	}
@@ -55,8 +58,14 @@ public class DBoxClientMediator extends HttpServlet {
 				mediator.getAccountInfo(access_token, request.getParameter("account_id"));
 
 			} else if ("doQuery3".equals(reqType)) {
+				// Never let the browser choose which server file to read: it could ask for
+				// WEB-INF/web.xml or other internal files and upload them to its own Dropbox.
 				String filePath = request.getParameter("filePath");
-				String fullPath = getServletContext().getRealPath("/" + filePath);
+				if (!UPLOADABLE_FILE.equals(filePath)) {
+					writeError(response, 400, "Only " + UPLOADABLE_FILE + " can be uploaded");
+					return;
+				}
+				String fullPath = getServletContext().getRealPath("/" + UPLOADABLE_FILE);
 				mediator.uploadFile(access_token, fullPath);
 
 			} else if ("doQuery4".equals(reqType)) {
@@ -67,8 +76,9 @@ public class DBoxClientMediator extends HttpServlet {
 				return;
 			}
 		} catch (URISyntaxException | IOException e) {
+			// Details (file paths etc.) go to the server log only, not to the browser.
 			e.printStackTrace();
-			writeError(response, 500, e.getMessage());
+			writeError(response, 500, "Server error (" + e.getClass().getSimpleName() + "), see server log");
 			return;
 		}
 

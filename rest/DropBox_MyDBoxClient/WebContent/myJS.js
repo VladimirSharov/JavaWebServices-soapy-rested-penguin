@@ -75,7 +75,7 @@ function doQuery1_back(result)
     var html_cont=""; 
    	for (var x in json_obj) {
    		if (json_obj.hasOwnProperty(x)) {
-   			html_cont=html_cont+"<tr><td align='right'><i>"+x+"</i>:</td><td>&nbsp</td><td align='left'>"+json_obj[x]+"</td></tr>";	
+   			html_cont=html_cont+"<tr><td align='right'><i>"+escapeHtml(x)+"</i>:</td><td>&nbsp</td><td align='left'>"+escapeHtml(json_obj[x])+"</td></tr>";	
    		}
    	}
    	
@@ -128,9 +128,9 @@ function fromObjToTable(obj){
    		if (obj.hasOwnProperty(x)) {
    			
    			if (obj[x] instanceof Object){
-   				html_cont=html_cont+"<tr><td align='right'><i>"+x+"</i>:</td><td>&nbsp</td><td align='left'>"+fromObjToTable(obj[x])+"</td></tr>";	
+   				html_cont=html_cont+"<tr><td align='right'><i>"+escapeHtml(x)+"</i>:</td><td>&nbsp</td><td align='left'>"+fromObjToTable(obj[x])+"</td></tr>";	
    			}else{
-   				html_cont=html_cont+"<tr><td align='right'><i>"+x+"</i>:</td><td>&nbsp</td><td align='left'>"+obj[x]+"</td></tr>";	
+   				html_cont=html_cont+"<tr><td align='right'><i>"+escapeHtml(x)+"</i>:</td><td>&nbsp</td><td align='left'>"+escapeHtml(obj[x])+"</td></tr>";	
    			}
    		}
    	}
