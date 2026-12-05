@@ -1,62 +1,64 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tether</title>
 <link rel="icon" type="image/svg+xml" href="images/icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="images/icon-32.png">
-<script src="myAJAXlib.js"></script>
-<script src="myJS.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="myJS.js" defer></script>
 </head>
 <body>
 
-<h1>Tether</h1>
-<p>A small Dropbox client: log in with Dropbox, then use your files through this app.</p>
+<header class="top">
+  <img src="images/icon.svg" width="44" height="44" alt="">
+  <div>
+    <h1>Tether</h1>
+    <p>A small Dropbox client: log in with Dropbox, then use your files through this app.</p>
+  </div>
+</header>
 
-<div id="div1">
-   <input type="button" id="b1" value="Connect"  onclick="doQuery();" style="width:100">
-</div>
+<div id="status" class="status" role="status">Checking connection…</div>
 
-<div id="div2">
-   <input type="button" id="b2" value="Get Token" onclick="doQuery1();" style="width:100">
-</div>
+<main>
+  <section class="card">
+    <h2><span class="step">1</span> Connect</h2>
+    <p>Log in with Dropbox and allow this app. Dropbox sends you back here, and the login finishes by itself.</p>
+    <div class="actions">
+      <button id="btnConnect">Connect</button>
+      <button id="btnDisconnect" class="secondary">Disconnect</button>
+    </div>
+  </section>
 
-<div id="div3">
-</div>
+  <section class="card needs-token">
+    <h2><span class="step">2</span> Account</h2>
+    <p>What Dropbox tells this app about you.</p>
+    <div class="actions"><button id="btnAccount">Show account info</button></div>
+    <div id="accountResult" class="result"></div>
+  </section>
 
-<div id="div4">
-   <input type="button" id="b3" value="Account Info"  onclick="doQuery2();" style="width:100">
-</div>
+  <section class="card needs-token">
+    <h2><span class="step">3</span> Upload</h2>
+    <p>Sample animals, uploaded to <code>images/</code> in this app's Dropbox folder:</p>
+    <div id="samples" class="samples"></div>
+    <div class="actions"><button id="btnUploadSamples">Upload selected samples</button></div>
 
-<div id="div5">
-</div>		
-		
-<div id="div6">
-   <input type="button" id="b4" value="Upload..." onclick="doQuery3_();" style="width:100">
-</div>
+    <p>Or an image from your computer (PNG, JPEG, GIF or WebP, up to 10 MB):</p>
+    <div class="actions">
+      <input type="file" id="fileInput" accept="image/png,image/jpeg,image/gif,image/webp">
+      <button id="btnUploadFile">Upload my file</button>
+    </div>
+    <div id="uploadResult" class="result"></div>
+  </section>
 
-<div id="div7">
-</div>
+  <section class="card needs-token">
+    <h2><span class="step">4</span> Files in your Dropbox</h2>
+    <p>The <code>images/</code> folder of this app (Dropbox: Apps → your app → images).</p>
+    <div class="actions"><button id="btnList">Get list</button></div>
+    <div id="fileList" class="gallery"></div>
+  </section>
+</main>
 
-<div id="div8">
-   <table><tr><td> 
-   		<input type="button" id="b5" value="Upload Image" onclick="doQuery3();" style="width:100">
-   </td><td>
-   		<p>Upload image to <i>MyDBoxClient_App01_files/images/</i> folder under the name <i>image_initial_uploaded.png</i></p>
-   </td></tr>
-   </table>		 
-</div>
-
-<div id="div9">
-   <input type="button" id="b6" value="Get List" onclick="doQuery4();" style="width:100">
-</div>
-
-<div id="div10">
-</div>
-
-
-		
-		
-		
 </body>
 </html>

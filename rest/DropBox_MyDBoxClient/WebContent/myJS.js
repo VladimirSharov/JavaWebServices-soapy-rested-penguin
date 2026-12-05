@@ -1,239 +1,249 @@
-var access_token = "";
-var account_id = "";
-var uploadFilePath = "";
+// Tether page logic. Talks only to our own servlet (DBoxClientMediator); the servlet talks to
+// Dropbox and keeps the access token in the server-side session, so this page never sees it.
 
-window.onload = customize;
+const API = 'DBoxClientMediator';
+const SAMPLES = ['penguin.png', 'cat.png', 'fish.png', 'penguin.jpg', 'cat.jpg', 'fish.jpg'];
+const DEFAULT_SAMPLES = ['penguin.png', 'cat.png', 'fish.png'];
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-function customize(){
+let expiresAt = 0;
+let countdown = null;
 
-	window.document.getElementById('b3').disabled = true;
-	window.document.getElementById('b4').disabled = true;
-	window.document.getElementById('b5').disabled = true;
-	window.document.getElementById('b6').disabled = true;
-	
-	window.document.getElementById('div8').style.display = 'none';
-	window.document.getElementById('div10').style.display = 'none';
-	
-	// Dropbox redirects back with ?code=... (or ?error=... if the user pressed Cancel).
-	// Read the parameter by name instead of cutting the URL at a fixed position,
-	// so the page works under any host / context path (localhost or Azure).
-	var params = new URLSearchParams(window.location.search);
-	if(params.get('error')){
-		alert('Dropbox authorization failed: ' + (params.get('error_description') || params.get('error')));
+const $ = (id) => document.getElementById(id);
+
+document.addEventListener('DOMContentLoaded', start);
+
+async function start() {
+	renderSamples();
+	$('btnConnect').onclick = () => busy($('btnConnect'), connect);
+	$('btnDisconnect').onclick = () => busy($('btnDisconnect'), disconnect);
+	$('btnAccount').onclick = () => busy($('btnAccount'), showAccount);
+	$('btnUploadSamples').onclick = () => busy($('btnUploadSamples'), uploadSamples);
+	$('btnUploadFile').onclick = () => busy($('btnUploadFile'), uploadFile);
+	$('btnList').onclick = () => busy($('btnList'), listFiles);
+
+	// Coming back from the Dropbox login page: ?code=...&state=... (or ?error=... if cancelled)
+	const params = new URLSearchParams(location.search);
+	if (params.has('code') || params.has('error')) {
+		// The code works once: remove it from the address bar right away, so a reload can't resend it.
+		history.replaceState(null, '', location.pathname);
 	}
+	if (params.has('error')) {
+		setStatus({ connected: false, problem: 'Dropbox login cancelled or failed: '
+			+ (params.get('error_description') || params.get('error')) });
+		return;
+	}
+	if (params.has('code')) {
+		setStatusText('Finishing login…', '');
+		await refreshStatus(() => call('token', { code: params.get('code'), state: params.get('state') || '' }));
+		return;
+	}
+	await refreshStatus(() => call('status'));
+}
 
-	if(getAuthCode()){
-		window.document.getElementById('b1').disabled = true;
-		window.document.getElementById('b2').disabled = false;
+// ---------------------------------------------------------------- talking to the servlet
 
+/** POSTs to the servlet and returns its JSON. Throws an Error with a readable message on failure. */
+async function call(reqType, params = {}, options = {}) {
+	const query = new URLSearchParams({ reqType, ...params });
+	const response = await fetch(API + '?' + query, { method: 'POST', ...options });
+	let data;
+	try {
+		data = await response.json();
+	} catch (e) {
+		data = { error: 'HTTP ' + response.status };
+	}
+	if (data.reconnect) {
+		// Token expired, revoked, or missing a permission added later
+		setStatus({ connected: false, problem: describe(data) + ' Press Connect again.' });
+	}
+	if (!response.ok) {
+		throw new Error(describe(data));
+	}
+	return data;
+}
+
+/** Turns a servlet/Dropbox error object into one readable line. */
+function describe(data) {
+	if (typeof data.error_summary === 'string' && data.error_summary) return data.error_summary;
+	if (typeof data.error === 'string') return data.error;
+	if (data.error && data.error['.tag']) return data.error['.tag'];
+	return 'Unknown error';
+}
+
+/** Double-click guard: the button is disabled and says "working…" until the action finishes. */
+async function busy(button, action) {
+	const label = button.textContent;
+	button.disabled = true;
+	button.textContent = 'working…';
+	try {
+		await action();
+	} catch (e) {
+		// Errors are shown by the actions themselves; this only keeps the page alive.
+		console.error(e);
+	} finally {
+		button.textContent = label;
+		applyConnectedState();
+	}
+}
+
+// ---------------------------------------------------------------- status line
+
+async function refreshStatus(request) {
+	try {
+		setStatus(await request());
+	} catch (e) {
+		setStatus({ connected: false, problem: e.message });
+	}
+}
+
+function setStatus(status) {
+	clearInterval(countdown);
+	document.body.classList.toggle('is-connected', !!status.connected);
+	if (status.connected) {
+		expiresAt = Date.now() + status.expiresInSeconds * 1000;
+		const who = status.name ? 'Connected as ' + status.name : 'Connected';
+		const tick = () => {
+			const left = expiresAt - Date.now();
+			if (left <= 0) {
+				setStatus({ connected: false, problem: 'The token has expired. Press Connect again.' });
+				return;
+			}
+			setStatusText('● ' + who + ' · token expires in ' + formatDuration(left), 'ok');
+		};
+		tick();
+		countdown = setInterval(tick, 30 * 1000);
+	} else if (status.problem) {
+		setStatusText('● ' + status.problem, 'bad');
 	} else {
-		
-		window.document.getElementById('b2').disabled = true;
-		window.document.getElementById('b1').disabled = false;
-		
+		setStatusText('○ Not connected. Press Connect.', '');
 	}
-
+	applyConnectedState();
 }
 
-function getAuthCode()
-{
-	return new URLSearchParams(window.location.search).get('code');
+function setStatusText(text, kind) {
+	$('status').textContent = text;
+	$('status').className = 'status' + (kind ? ' ' + kind : '');
 }
 
-function doQuery()
-{
-	var q_str = 'reqType=doQuery';
-	doAjax('DBoxClientMediator',q_str,'doQuery_back','post',0);
+/** Buttons that need a token are enabled only while connected. */
+function applyConnectedState() {
+	const connected = document.body.classList.contains('is-connected');
+	document.querySelectorAll('.needs-token button, .needs-token input').forEach((el) => {
+		if (el.textContent !== 'working…') el.disabled = !connected;
+	});
+	if ($('btnConnect').textContent !== 'working…') $('btnConnect').disabled = connected;
+	if ($('btnDisconnect').textContent !== 'working…') $('btnDisconnect').disabled = !connected;
 }
 
-function doQuery_back(result)
-{
-
-   window.location = result;
-
-
+function formatDuration(ms) {
+	const minutes = Math.ceil(ms / 60000);
+	const h = Math.floor(minutes / 60);
+	return (h > 0 ? h + 'h ' : '') + (minutes % 60) + 'm';
 }
 
-function doQuery1()
-{
-	var q_str = 'reqType=doQuery1';
+// ---------------------------------------------------------------- actions
 
-    var code = getAuthCode();
-    if(code){
-	q_str = q_str+'&code='+encodeURIComponent(code);
-	doAjax('DBoxClientMediator',q_str,'doQuery1_back','post',0);
-    }else alert('Please connect first...');
+async function connect() {
+	const data = await call('connect');
+	location.href = data.url;   // to the Dropbox login page
 }
 
-function doQuery1_back(result)
-{
-  	var json = result;
-  	json_obj = JSON.parse(json);
-
-  	access_token = json_obj.access_token;
-  	account_id = json_obj.account_id;
-    var html_cont=""; 
-   	for (var x in json_obj) {
-   		if (json_obj.hasOwnProperty(x)) {
-   			html_cont=html_cont+"<tr><td align='right'><i>"+escapeHtml(x)+"</i>:</td><td>&nbsp</td><td align='left'>"+escapeHtml(json_obj[x])+"</td></tr>";	
-   		}
-   	}
-   	
-   	html_cont="<table>"+html_cont+"<table>";
-    window.document.getElementById('div3').innerHTML=html_cont;
-    
-    
-    window.document.getElementById('b2').disabled = true;
-	window.document.getElementById('b3').disabled = false;
-	window.document.getElementById('b6').disabled = false;
-
-	// The authorization code is single-use: drop it from the address bar so a
-	// page reload does not try to exchange it again.
-	window.history.replaceState(null, '', window.location.pathname);
-
+async function disconnect() {
+	await call('disconnect');
+	$('accountResult').innerHTML = '';
+	$('uploadResult').innerHTML = '';
+	$('fileList').innerHTML = '';
+	setStatus({ connected: false });
 }
 
-
-function doQuery2()
-{
-	
-	window.document.getElementById('div3').style.display = 'none';
-	var q_str = 'reqType=doQuery2';
-	q_str = q_str+'&access_token='+access_token;
-	q_str = q_str+'&account_id='+account_id;
-	doAjax('DBoxClientMediator',q_str,'doQuery2_back','post',0);
-	
+async function showAccount() {
+	try {
+		const a = await call('account');
+		const rows = [
+			['Name', a.name && a.name.display_name],
+			['Email', a.email],
+			['Email verified', a.email_verified ? 'yes' : 'no'],
+			['Account ID', a.account_id],
+			['Disabled', a.disabled ? 'yes' : 'no'],
+		];
+		$('accountResult').innerHTML = '<table>' + rows.map(([k, v]) =>
+			'<tr><td>' + escapeHtml(k) + '</td><td>' + escapeHtml(v) + '</td></tr>').join('') + '</table>';
+	} catch (e) {
+		showError('accountResult', e);
+	}
 }
 
-function doQuery2_back(result)
-{
-
-  	var json = result;
-  	json_obj = JSON.parse(json);
-  	var html_cont=""; 
-  	
-  	html_cont = fromObjToTable(json_obj);
-     
-    window.document.getElementById('div5').innerHTML=html_cont;
-    
-    
-    window.document.getElementById('b3').disabled = true;
-    window.document.getElementById('b4').disabled = false;
+function renderSamples() {
+	$('samples').innerHTML = SAMPLES.map((name) =>
+		'<label><img src="samples/' + name + '" alt=""><input type="checkbox" value="' + name + '"'
+		+ (DEFAULT_SAMPLES.includes(name) ? ' checked' : '') + '> ' + name + '</label>').join('');
 }
 
-function fromObjToTable(obj){
-	
-	var html_cont=""; 
-   	for (var x in obj) {
-   		if (obj.hasOwnProperty(x)) {
-   			
-   			if (obj[x] instanceof Object){
-   				html_cont=html_cont+"<tr><td align='right'><i>"+escapeHtml(x)+"</i>:</td><td>&nbsp</td><td align='left'>"+fromObjToTable(obj[x])+"</td></tr>";	
-   			}else{
-   				html_cont=html_cont+"<tr><td align='right'><i>"+escapeHtml(x)+"</i>:</td><td>&nbsp</td><td align='left'>"+escapeHtml(obj[x])+"</td></tr>";	
-   			}
-   		}
-   	}
-   	html_cont="<table>"+html_cont+"</table>";
-	
-	
-	return html_cont;
+async function uploadSamples() {
+	const names = [...document.querySelectorAll('#samples input:checked')].map((box) => box.value);
+	if (names.length === 0) {
+		$('uploadResult').innerHTML = '<span class="bad">Tick at least one sample first.</span>';
+		return;
+	}
+	$('uploadResult').textContent = 'Uploading ' + names.join(', ') + '…';
+	try {
+		const data = await call('uploadSamples', { names: names.join(',') });
+		$('uploadResult').innerHTML = '<span class="ok">Uploaded: '
+			+ data.results.map((r) => escapeHtml(r.name)).join(', ') + '</span>';
+		await listFiles();
+	} catch (e) {
+		showError('uploadResult', e);
+	}
 }
 
-function doQuery3_()
-{
-
-
-	
-	window.document.getElementById('div5').style.display = 'none';
-    
-	uploadFilePath = "images/image_initial.png";
-	var html_cont="<table><tr><td><table><tr><td align='left'><i>Initial image</i>: "+uploadFilePath+"</td></tr><tr><td align='left'><img src='"+uploadFilePath+"' style='width:200px;height:200px;'></td></tr></table></td><td><table><tr><td></td></tr><tr><td></td></tr></table></td></tr></table>"; 
-  	window.document.getElementById('div7').innerHTML=html_cont;
-  	window.document.getElementById('b4').disabled = true;
-  	window.document.getElementById('div6').style.display = 'none';
-	window.document.getElementById('div8').style.display = 'block';
-    window.document.getElementById('b5').disabled = false;
-			
+async function uploadFile() {
+	const file = $('fileInput').files[0];
+	if (!file) {
+		$('uploadResult').innerHTML = '<span class="bad">Choose a file first.</span>';
+		return;
+	}
+	if (file.size > MAX_UPLOAD_BYTES) {   // quick check here; the server checks again
+		$('uploadResult').innerHTML = '<span class="bad">The file is larger than 10 MB.</span>';
+		return;
+	}
+	$('uploadResult').textContent = 'Uploading ' + file.name + '…';
+	try {
+		const data = await call('uploadFile', { name: file.name },
+			{ body: file, headers: { 'Content-Type': 'application/octet-stream' } });
+		$('uploadResult').innerHTML = '<span class="ok">Uploaded as ' + escapeHtml(data.name) + '</span>';
+		$('fileInput').value = '';
+		await listFiles();
+	} catch (e) {
+		showError('uploadResult', e);
+	}
 }
 
-function doQuery3()
-{
-
-
-	
-	var q_str = 'reqType=doQuery3';
-	q_str = q_str+'&access_token='+access_token;
-	q_str = q_str+'&filePath='+uploadFilePath;
-	doAjax('DBoxClientMediator',q_str,'doQuery3_back','post',0);
-	
-	
-	
-	
-	
+async function listFiles() {
+	try {
+		const data = await call('list');
+		const files = (data.entries || []).filter((entry) => entry['.tag'] === 'file');
+		if (files.length === 0) {
+			$('fileList').innerHTML = '<p class="empty">No files yet. Upload the sample animals above.</p>';
+			return;
+		}
+		$('fileList').innerHTML = files.map((f) =>
+			'<figure><img loading="lazy" alt="" src="' + API + '?reqType=thumb&name=' + encodeURIComponent(f.name) + '">'
+			+ '<figcaption>' + escapeHtml(f.name) + '<br>' + Math.max(1, Math.round(f.size / 1024)) + ' KB</figcaption></figure>'
+		).join('');
+	} catch (e) {
+		showError('fileList', e);
+	}
 }
 
-function doQuery3_back(result)
-{
+// ---------------------------------------------------------------- small helpers
 
-
-
-	
-  	var json = result;
-  	json_obj = JSON.parse(json);
-  	var html_c=""; 
-  	html_c = fromObjToTable(json_obj);
-  	
-  	var html_cont="<table><tr><td><table><tr><td align='left'><i>Initial image</i>: "+uploadFilePath+"</td></tr><tr><td align='left'><img src='"+uploadFilePath+"' style='width:200px;height:200px;'></td></tr></table></td><td><table><tr><td><i>Uploaded image</i>: image_initial_uploaded.png</td></tr><tr><td>"+html_c+"</td></tr></table></td></tr></table>"; 
-    window.document.getElementById('div7').innerHTML=html_cont;
-    
-    
-    window.document.getElementById('b5').disabled = true;
-    
-	
-    
-
+function showError(elementId, error) {
+	$(elementId).innerHTML = '<span class="bad">' + escapeHtml(error.message) + '</span>';
 }
 
-function doQuery4()
-{
-
-	var q_str = 'reqType=doQuery4';
-	q_str = q_str+'&access_token='+access_token;
-	doAjax('DBoxClientMediator',q_str,'doQuery4_back','post',0);	
-	
-}
-
-function doQuery4_back(result)
-{
-
-  	var json_obj = JSON.parse(result);
-  	var requests = json_obj.file_requests || [];
-  	var html_cont = "";
-
-  	if(requests.length == 0){
-  		html_cont = "<p><i>No file requests found in this Dropbox account.</i></p>";
-  	}else{
-  		html_cont = "<table border='1' cellpadding='4'><tr><th>Title</th><th>Destination</th><th>Files</th><th>Open</th><th>Link</th></tr>";
-  		for(var i = 0; i < requests.length; i++){
-  			var r = requests[i];
-  			html_cont = html_cont + "<tr><td>" + escapeHtml(r.title) + "</td><td>" + escapeHtml(r.destination)
-  				+ "</td><td>" + r.file_count + "</td><td>" + (r.is_open ? "yes" : "no")
-  				+ "</td><td><a href='" + escapeHtml(r.url) + "' target='_blank'>open</a></td></tr>";
-  		}
-  		html_cont = html_cont + "</table>";
-  	}
-  	if(json_obj.has_more){
-  		html_cont = html_cont + "<p><i>More file requests exist than shown.</i></p>";
-  	}
-
-    // div10 is hidden in customize(); it has to be shown or the list never appears.
-    window.document.getElementById('div10').innerHTML=html_cont;
-    window.document.getElementById('div10').style.display = 'block';
-}
-
-function escapeHtml(value)
-{
+/** Makes text safe to put inside HTML (file names and Dropbox data are not trusted). */
+function escapeHtml(value) {
 	return String(value == null ? '' : value)
 		.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 		.replace(/"/g, '&quot;').replace(/'/g, '&#39;');

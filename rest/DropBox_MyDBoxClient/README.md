@@ -4,111 +4,114 @@
 The icon (`WebContent/images/icon.svg`) shows exactly that. The URL path stays `/MyDBoxClient/`,
 because it's the redirect URI registered in the Dropbox App Console.
 
-`sample-images/` holds flat-colour test images (penguin, cat, fish as PNG and JPG, with SVG
-sources) for the upload and image-transformation features.
+2023 SOA course exercise (TIES4560, task 2). It's a Java web app: a page talks to a server-side
+"mediator" servlet (`DBoxClientMediator`), and the servlet calls the Dropbox HTTP API. The core of
+the exercise is the **OAuth 2 flow**: the user logs in to Dropbox in the browser, the app gets a
+token, and then it calls the API with that token.
 
-2023 SOA course exercise (TIES4560, task 2). It's a Java web app: an HTML/AJAX page talks to
-a server-side "mediator" servlet (`DBoxClientMediator`), and the servlet calls the Dropbox HTTP
-API. The point of the exercise is the **OAuth 2 flow**: the user logs in to Dropbox in the
-browser, the app gets a token, and then it calls the API with that token.
+Earlier attempts (a stub `TIES4560-task-2-2` and an older `MyDBoxClient` copy) were removed as
+duplicates. They are in git history (commit `54489ce`).
 
-Earlier attempts (a stub `TIES4560-task-2-2` and an older `MyDBoxClient` copy without "Get List")
-were removed as duplicates. They are in git history (commit `54489ce`) if ever needed.
+## What it does
+
+| Card | `reqType` | Dropbox call |
+|---|---|---|
+| 1 Connect | `connect`, then `token` automatically on return | `oauth2/authorize` (with a `state` check), `oauth2/token` |
+| (status line) | `status` | none: the server knows the token's expiry |
+| 1 Disconnect | `disconnect` | `auth/token/revoke`, and the session is cleared |
+| 2 Account | `account` | `users/get_account` |
+| 3 Upload samples | `uploadSamples` | `files/upload` of the bundled animals into `images/` |
+| 3 Upload my file | `uploadFile` | `files/upload`, after the gatekeeper checks |
+| 4 Get list | `list`, then `thumb` per file | `files/list_folder`, `files/get_thumbnail_v2` |
+
+Files go to the app's own folder in Dropbox: **dropbox.com → All files → Apps → (your app) → images**.
 
 ## How the credentials work
 
 | What | Where it lives | In GitHub? |
 |---|---|---|
-| **User login** (your Dropbox username and password) | Typed into Dropbox's own page in the browser (Connect button). The app never sees it. | never |
-| **Access token** | Returned by Dropbox after login, kept only in the page's JS memory | never |
-| **App key** | Identifies the app. Environment variable `DROPBOX_APP_KEY` | no |
-| **App secret** | Proves the server is the app. Environment variable `DROPBOX_APP_SECRET` | **never** |
+| **User login** (Dropbox username and password) | typed into Dropbox's own page; the app never sees it | never |
+| **Access token** | the server-side session (the page never sees it); expires after ~4 hours | never |
+| **App key** | environment variable `DROPBOX_APP_KEY` (from `.env`) | no |
+| **App secret** | environment variable `DROPBOX_APP_SECRET` (from `.env`) | **never** |
 
-So the login happens in the browser, and the app's own credentials stay out of the code. The 2023
-version had the key and secret hardcoded, and they are still in the old GitHub repo: rotate the
-secret in the Dropbox App Console, and delete or clean that repo.
+The 2023 version had the key and secret hardcoded, and they are still in the old GitHub repo:
+rotate the secret in the Dropbox App Console, and delete or clean that repo.
 
 ## Key steps (run it)
 
-1. **Dropbox App Console** (<https://www.dropbox.com/developers/apps>). Create or open the app:
-   - Permissions tab: `account_info.read`, `files.content.write`, `file_requests.read`, then Submit.
-   - Settings tab: add Redirect URI `http://localhost:8080/MyDBoxClient/`
-   - Copy the App key and App secret. Generate a new secret if the old one leaked.
-2. **Easiest:** copy `.env.example` to `.env` in this folder, fill in the two values, then from the
-   repo root run
-   `powershell -ExecutionPolicy Bypass -File rest\DropBox_MyDBoxClient\run-dropbox.ps1`.
-   It loads `.env` into the app's process only (Java can't read `.env` by itself), prints only the
-   variable names, and starts the app. `.env` is ignored by git. That replaces steps 2–3 below.
-
-   **Or by hand:** set the credentials in the terminal you run from (they are never committed):
+1. **Dropbox App Console** (<https://www.dropbox.com/developers/apps>), your app:
+   - Permissions tab: `account_info.read`, `files.metadata.read`, `files.content.read`,
+     `files.content.write`, then **Submit**. (`file_requests.read` is no longer needed.)
+   - Settings tab: add the Redirect URI `http://localhost:8080/MyDBoxClient/` and press **Add**.
+2. Copy `.env.example` to `.env` in this folder and fill in the app key and secret. `.env` is
+   ignored by git.
+3. From the repo root:
    ```
-   # PowerShell
-   $env:DROPBOX_APP_KEY="..."; $env:DROPBOX_APP_SECRET="..."
-   # Git Bash
-   export DROPBOX_APP_KEY=... DROPBOX_APP_SECRET=...
+   powershell -ExecutionPolicy Bypass -File rest\DropBox_MyDBoxClient\run-dropbox.ps1
    ```
-3. **Run** from the repo root (no Eclipse or Tomcat needed; you only need a JDK):
-   ```
-   ./mvnw -f rest/DropBox_MyDBoxClient/pom.xml jetty:run
-   ```
-   Or `./mvnw ... package` builds the WAR for Tomcat 9 (not 10+, the code uses `javax.servlet`).
-4. **Use it:** open `http://localhost:8080/MyDBoxClient/` and press the buttons in order:
+   It loads `.env` into the app's process only (Java can't read `.env` by itself), prints only
+   the variable names, and starts the app. When it's ready it prints the address to open. Stop
+   with Ctrl+C.
 
-   | Button | `reqType` | What happens |
-   |---|---|---|
-   | Connect | `doQuery` | browser goes to Dropbox login, then comes back with `?code=` |
-   | Get Token | `doQuery1` | `oauth2/token`: code is exchanged for an access token |
-   | Account Info | `doQuery2` | `2/users/get_account` |
-   | Upload… → Upload Image | `doQuery3` | `2/files/upload`: `images/image_initial.png` → `/MyDBoxClient_App01_files/images/` |
-   | Get List | `doQuery4` | `2/file_requests/list_v2`: table of your file requests |
+   Or by hand: set `$env:DROPBOX_APP_KEY` / `$env:DROPBOX_APP_SECRET` in your terminal, then
+   `./mvnw -f rest/DropBox_MyDBoxClient/pom.xml jetty:run`. `./mvnw ... package` builds a WAR for
+   Tomcat 9 (not 10+, the code uses `javax.servlet`).
+4. Open `http://localhost:8080/MyDBoxClient/`, press **Connect**, allow the app in Dropbox, and
+   you're back and connected. Then upload the samples and press **Get list**.
 
-If a step fails, the alert shows Dropbox's error. `missing_scope` means you need to enable the
-permission and press Connect again, because old tokens don't get new scopes. A
-`redirect_uri` mismatch means the URI in the console isn't exactly the app URL.
+### Upload rules (the gatekeeper, `UploadGatekeeper.java`)
 
-## Key edits (2026-11, what was unfinished in 2023)
+- At most **10 MB**.
+- The **content** must be PNG, JPEG, GIF or WebP, checked by the file's first bytes ("magic
+  number"), not by its name. A text file called `cat.png` is rejected.
+- The name is cleaned: no folders (`../`), only letters, digits, `.`, `-`, `_`, and the extension
+  of the real type. A PNG named `virus.exe` is saved as `virus.png`.
 
-- **"Get List" showed nothing.** Its result area (`div10`) was hidden on load and never shown. It
-  now renders a table of title, destination, file count, open/closed and link.
-- **The token step always failed.** Authorize sent Dropbox an Azure `/v1/callback` URL (which didn't
-  exist), and the token exchange sent `localhost`. Dropbox needs both to match exactly. Both now use
-  the app root, or `DROPBOX_REDIRECT_URI` if it is set.
-- **`?code=` was cut out of the URL at a fixed character offset**, which only worked on
-  `localhost:8080`. It's now read by name, and removed from the address bar after use
-  (it is single-use).
-- **Errors are visible.** Dropbox's JSON error and status are passed to the page instead of a bare HTTP 500.
-- **Credentials** come from environment variables.
-- **Cleanup:** removed the dead Dropbox API v1 methods (Dropbox retired that API) and the
-  commented-out debug code. Repeated request code is merged into `postJson` and `readResponse`.
+Bundled samples (`WebContent/samples/`, SVG sources in `sample-images/`) can only be uploaded by
+name from a fixed list. The browser never names a server file.
 
-**Verified against live Dropbox on 2026-12-05:** Connect, Get Token, Account Info, Upload Image
-and Get List all work.
+## What the errors mean
 
-What the errors mean (learned while testing):
 - **400** "not permitted… required scope": the app doesn't have that permission. Tick it on the
   Permissions tab and press Submit.
-- **401** `missing_scope`: the app has the permission, but the token is older than the change.
-  Press Connect again.
-- **400 when clicking quickly:** a step ran before the previous one finished, for example the
-  single-use code was sent twice, or Account Info ran before the token arrived.
+- **401** `missing_scope`, `expired_access_token` or `invalid_access_token`: the token is too old for
+  the current permissions, has expired, or was revoked. The status line turns red. Press Connect.
+- **redirect_uri mismatch:** the URI in the console isn't exactly `http://localhost:8080/MyDBoxClient/`
+  (check the trailing `/` and that you pressed Add).
+- **Login check failed (state mismatch):** the login was started in another tab or session, or the
+  page was reloaded during login. Press Connect again.
+
+## History
+
+**2026-11: what was unfinished in 2023**
+- "Get List" never showed anything (its result area stayed hidden).
+- The token step always failed: authorize and token exchange used different redirect URIs.
+- The `?code=` was cut out of the URL at a fixed character offset (only worked on `localhost:8080`).
+- Errors were invisible (bare HTTP 500); credentials were hardcoded; dead Dropbox API v1 code.
+
+**2026-12-05:** verified against live Dropbox. Security fixes: the upload used to read any
+server file the browser named (e.g. `WEB-INF/web.xml`), and Dropbox data was inserted into the
+page as raw HTML (XSS). Renamed to Tether.
+
+**2026-12-05 (later):** reworked into cards. The token moved to the server session (it survives
+reloads, and the page never sees it). Login finishes automatically with a `state` check, there's a
+status line with expiry and a Disconnect button that revokes the token, upload from the computer
+goes through the gatekeeper, sample animals can be chosen, and Get list became a thumbnail
+gallery of the `images/` folder instead of file requests. Every button is locked while its request
+runs.
 
 ## Nice to do
 
-- **PKCE login: no app secret at all.** Dropbox supports OAuth with PKCE (`code_challenge` /
-  `code_verifier`). The secret is no longer needed and only the public app key remains. This is the
-  modern way for browser apps and removes the "credentials in GitHub" problem completely.
-- **List files, not file requests.** "Get List" shows file *requests* (upload links you made for
-  other people), so a normal account usually shows none. `2/files/list_folder` with
-  `{"path": "/MyDBoxClient_App01_files/images"}` would show the uploaded image, which is more
-  useful.
-- **Keep the token server-side** in the `HttpSession` instead of sending it back and forth through JS.
-- **Upload any file:** add a file `<input>` instead of the fixed `image_initial.png`.
-- **Disable each button while its request is running**, so a quick double click can't send the
-  single-use code twice.
+- **Image lab:** a servlet that downloads an image from Dropbox, transforms it, and shows/uploads the
+  result. Invert colours, the ECB penguin (AES-ECB vs CBC on raw pixels), pixel shuffle with a key.
 - **Loading animation from the icon:** a line appears between the U's, the spark turns into a ball
   that bounces between their straight parts, then returns.
-- **Deploy to Azure:** the 2023 attempt used a GitHub Actions workflow (in history,
-  `2_DropBoxAPI_vaww2/.github/workflows/`). It failed partly because the pom was in a subfolder
-  and the workflow built the repo root. Put the app settings `DROPBOX_*` and `DROPBOX_REDIRECT_URI`
-  (`https://<site>.azurewebsites.net/`) in Azure, and add that URI in the Dropbox console.
+- **PKCE login: no app secret at all.** With `code_challenge` / `code_verifier` only the public app
+  key is needed.
+- **Delete a file** from the gallery (`files/delete_v2`) and **open the full image**
+  (`files/get_temporary_link`).
+- **Tutorial screenshots** in this README.
+- **Deploy to Azure:** set `DROPBOX_*` and `DROPBOX_REDIRECT_URI` (`https://<site>.azurewebsites.net/`)
+  in Azure and add that URI in the Dropbox console. Mark the session cookie `Secure` there.
 - **Jakarta / Tomcat 10:** rename `javax.servlet` to `jakarta.servlet` and update the dependency.

@@ -1,42 +1,44 @@
 package myDBoxClientMediator;
 
-import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 
+import org.json.JSONObject;
+
+/**
+ * Talks to the Dropbox HTTP API. The servlet (DBoxClientMediator) creates one per request and keeps
+ * the access token in the user's session; this class only makes the calls.
+ */
 public class ClientMediator {
 
-	// Credentials come from the environment so they are never committed.
-	// Set them in Tomcat (setenv.bat / Run Configuration) or in Azure App Settings.
+	// Credentials come from the environment so they are never committed (see .env.example).
 	private static final String APP_KEY = envOr("DROPBOX_APP_KEY", "");
 	private static final String APP_SECRET = envOr("DROPBOX_APP_SECRET", "");
 
 	private String queryResult;
 	private int status = 200;
 
-	// The SAME redirect URI must be used in the authorize step and in the token
-	// step, and it must be registered in the Dropbox App Console.
+	// The SAME redirect URI must be used in the authorize step and in the token step,
+	// and it must be registered in the Dropbox App Console.
 	private final String redirectURI;
 
-	public ClientMediator(String redirectURI){
+	public ClientMediator(String redirectURI) {
 		this.redirectURI = redirectURI;
-		System.out.println("Mediator, redirect URI: " + redirectURI);
 	}
 
 	private static String envOr(String name, String fallback) {
 		String value = System.getenv(name);
 		return (value == null || value.isEmpty()) ? fallback : value;
+	}
+
+	private static String enc(String value) {
+		return URLEncoder.encode(value, StandardCharsets.UTF_8);
 	}
 
 	private void requireCredentials() throws IOException {
@@ -46,27 +48,16 @@ public class ClientMediator {
 	}
 
 	/**
-	 * Reads the body of a Dropbox response. On an HTTP error Dropbox puts a JSON
-	 * error description in the error stream; it is returned instead of throwing,
-	 * so the page can show why the call failed.
+	 * Reads the body of a Dropbox response. On an HTTP error Dropbox puts an error description in
+	 * the error stream; it is returned instead of throwing, so the page can show why a call failed.
 	 */
 	private void readResponse(HttpURLConnection connection) throws IOException {
 		status = connection.getResponseCode();
-		InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-		StringBuilder response = new StringBuilder();
-		if (stream != null) {
-			try (BufferedReader in = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-				String inputLine;
-				while ((inputLine = in.readLine()) != null) {
-					response.append(inputLine);
-				}
-			}
-		}
-		String body = response.toString();
+		byte[] raw = readAll(status >= 400 ? connection.getErrorStream() : connection.getInputStream());
+		String body = new String(raw, StandardCharsets.UTF_8);
 		if (status >= 400 && !body.trim().startsWith("{")) {
-			// Some Dropbox errors are plain text; wrap them so the page can JSON.parse them.
-			body = "{\"error\": \"HTTP " + status + "\", \"error_summary\": \""
-					+ body.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
+			// Some Dropbox errors are plain text; wrap them so the page can always parse JSON.
+			body = new JSONObject().put("error", "HTTP " + status).put("error_summary", body).toString();
 		}
 		// Log errors in full (they say what is wrong), but never a successful body:
 		// the token response contains the access token, and terminals and logs get copied around.
@@ -78,119 +69,124 @@ public class ClientMediator {
 		queryResult = body;
 	}
 
+	private static byte[] readAll(InputStream stream) throws IOException {
+		if (stream == null) return new byte[0];
+		try (InputStream in = stream; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+			in.transferTo(out);
+			return out.toByteArray();
+		}
+	}
+
+	private static void send(HttpURLConnection connection, byte[] body) throws IOException {
+		connection.setDoOutput(true);
+		connection.setRequestProperty("Content-Length", String.valueOf(body.length));
+		try (OutputStream out = connection.getOutputStream()) {
+			out.write(body);
+		}
+	}
+
+	/** A Dropbox "RPC" call: JSON in, JSON out. */
 	private void postJson(String endpoint, String accessToken, String json) throws IOException {
-		byte[] content = json.getBytes(StandardCharsets.UTF_8);
 		HttpURLConnection connection = (HttpURLConnection) new URL(endpoint).openConnection();
 		try {
-			connection.setDoOutput(true);
 			connection.setRequestMethod("POST");
 			connection.setRequestProperty("Authorization", "Bearer " + accessToken);
 			connection.setRequestProperty("Content-Type", "application/json");
-			connection.setRequestProperty("Content-Length", String.valueOf(content.length));
-			try (OutputStream out = connection.getOutputStream()) {
-				out.write(content);
-			}
+			send(connection, json.getBytes(StandardCharsets.UTF_8));
 			readResponse(connection);
 		} finally {
 			connection.disconnect();
 		}
 	}
 
-	public void sendRequest(String str) throws URISyntaxException, IOException {
+	/** The Dropbox login page address. "state" is checked when the user comes back (protects against forged logins). */
+	public String authorizeUrl(String state) throws IOException {
 		requireCredentials();
-		URI uri=new URI("https://www.dropbox.com/oauth2/authorize");
-		StringBuilder requestUri=new StringBuilder(uri.toString());
-		requestUri.append("?client_id=");
-		requestUri.append(URLEncoder.encode(APP_KEY,"UTF-8"));
-		requestUri.append("&response_type=");
-		requestUri.append(URLEncoder.encode("code","UTF-8"));
-		requestUri.append("&redirect_uri=");
-		requestUri.append(URLEncoder.encode(redirectURI,"UTF-8"));
-
-		System.out.println("RequestURL : " + requestUri);
-		status = 200;
-		queryResult=requestUri.toString();
+		return "https://www.dropbox.com/oauth2/authorize?client_id=" + enc(APP_KEY)
+				+ "&response_type=code&redirect_uri=" + enc(redirectURI) + "&state=" + enc(state);
 	}
 
-	public void accessToken(String str) throws URISyntaxException, IOException {
+	/** Exchanges the single-use code from the login redirect for an access token. */
+	public void accessToken(String code) throws IOException {
 		requireCredentials();
-		String code = ""+str; //code get from previous step
-		StringBuilder tokenUri=new StringBuilder("code=");
-		tokenUri.append(URLEncoder.encode(code,"UTF-8"));
-		tokenUri.append("&grant_type=");
-		tokenUri.append(URLEncoder.encode("authorization_code","UTF-8"));
-		tokenUri.append("&client_id=");
-		tokenUri.append(URLEncoder.encode(APP_KEY,"UTF-8"));
-		tokenUri.append("&client_secret=");
-		tokenUri.append(URLEncoder.encode(APP_SECRET,"UTF-8"));
-		tokenUri.append("&redirect_uri=");
-		tokenUri.append(URLEncoder.encode(redirectURI,"UTF-8"));
-
-		byte[] content = tokenUri.toString().getBytes(StandardCharsets.UTF_8);
-		URL url=new URL("https://api.dropbox.com/oauth2/token");
-		HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+		String form = "code=" + enc(code) + "&grant_type=authorization_code&client_id=" + enc(APP_KEY)
+				+ "&client_secret=" + enc(APP_SECRET) + "&redirect_uri=" + enc(redirectURI);
+		HttpURLConnection connection = (HttpURLConnection) new URL("https://api.dropbox.com/oauth2/token").openConnection();
 		try {
-			connection.setDoOutput(true);
 			connection.setRequestMethod("POST");
 			connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
-			connection.setRequestProperty("Content-Length", String.valueOf(content.length));
-			try (OutputStream out = connection.getOutputStream()) {
-				out.write(content);
-			}
+			send(connection, form.getBytes(StandardCharsets.UTF_8));
 			readResponse(connection);
 		} finally {
 			connection.disconnect();
 		}
 	}
 
-	public void getAccountInfo(String str, String str2) throws URISyntaxException, IOException {
-		String access_token = ""+str;
-		String account_id = ""+str2;
-		postJson("https://api.dropboxapi.com/2/users/get_account", access_token,
-				"{\"account_id\": \""+account_id+"\"}");
+	public void getAccountInfo(String accessToken, String accountId) throws IOException {
+		postJson("https://api.dropboxapi.com/2/users/get_account", accessToken,
+				new JSONObject().put("account_id", accountId).toString());
 	}
 
-	public void uploadFile(String token, String path)  throws URISyntaxException, IOException {
-		System.out.println("path is : "+path);
-
-		String access_token = ""+token;
-		String sourcePath = ""+path; //required file path on local file system
-		Path pathFile = Paths.get(sourcePath);
-		byte[] data = Files.readAllBytes(pathFile);
-
-		String content = "{\"path\": \"/MyDBoxClient_App01_files/images/image_initial_uploaded.png\",\"mode\": \"add\",\"autorename\": true,\"mute\": false,\"strict_conflict\": false}";
-		URL url=new URL("https://content.dropboxapi.com/2/files/upload");
-		HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+	/** Uploads bytes to a Dropbox path. mode "overwrite" replaces a file with the same name, "add" keeps both. */
+	public void uploadBytes(String accessToken, byte[] data, String dropboxPath, String mode) throws IOException {
+		String arg = new JSONObject().put("path", dropboxPath).put("mode", mode)
+				.put("autorename", true).put("mute", false).toString();
+		HttpURLConnection connection = (HttpURLConnection) new URL("https://content.dropboxapi.com/2/files/upload").openConnection();
 		try {
-			connection.setDoOutput(true);
 			connection.setRequestMethod("POST");
-			connection.setRequestProperty("Authorization", "Bearer "+access_token);
+			connection.setRequestProperty("Authorization", "Bearer " + accessToken);
 			connection.setRequestProperty("Content-Type", "application/octet-stream");
-			connection.setRequestProperty("Dropbox-API-Arg", content);
-			connection.setRequestProperty("Content-Length", String.valueOf(data.length));
-			try (OutputStream outputStream = connection.getOutputStream()) {
-				outputStream.write(data);
-			}
+			connection.setRequestProperty("Dropbox-API-Arg", arg);
+			send(connection, data);
 			readResponse(connection);
 		} finally {
 			connection.disconnect();
 		}
+	}
+
+	/** Lists a folder (needs the files.metadata.read permission). */
+	public void listFolder(String accessToken, String folder) throws IOException {
+		postJson("https://api.dropboxapi.com/2/files/list_folder", accessToken,
+				new JSONObject().put("path", folder).toString());
 	}
 
 	/**
-	 * Lists the file requests of the account (file_requests/list_v2).
-	 * Requires the "file_requests.read" permission in the Dropbox App Console;
-	 * without it Dropbox answers 401 "missing_scope".
+	 * A small JPEG preview of an image file. Dropbox converts formats browsers can't show (HEIC, TIFF).
+	 * Returns the image bytes, or null on error (then getResult() has the error JSON).
 	 */
-	public void listFileRequests(String token) throws URISyntaxException, IOException {
-		postJson("https://api.dropboxapi.com/2/file_requests/list_v2", "" + token, "{\"limit\": 1000}");
+	public byte[] thumbnail(String accessToken, String dropboxPath) throws IOException {
+		String arg = new JSONObject()
+				.put("resource", new JSONObject().put(".tag", "path").put("path", dropboxPath))
+				.put("format", "jpeg").put("size", "w256h256").put("mode", "fitone_bestfit").toString();
+		HttpURLConnection connection = (HttpURLConnection) new URL("https://content.dropboxapi.com/2/files/get_thumbnail_v2").openConnection();
+		try {
+			connection.setRequestMethod("POST");
+			connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+			connection.setRequestProperty("Dropbox-API-Arg", arg);
+			// Without this, Java would send "application/x-www-form-urlencoded", which Dropbox rejects here.
+			connection.setRequestProperty("Content-Type", "application/octet-stream");
+			send(connection, new byte[0]);
+			status = connection.getResponseCode();
+			if (status == 200) {
+				return readAll(connection.getInputStream());
+			}
+			readResponse(connection);
+			return null;
+		} finally {
+			connection.disconnect();
+		}
 	}
 
-	public int getStatus(){
+	/** Ends the token at Dropbox, so it can't be used any more even if it leaked. */
+	public void revoke(String accessToken) throws IOException {
+		postJson("https://api.dropboxapi.com/2/auth/token/revoke", accessToken, "null");
+	}
+
+	public int getStatus() {
 		return status;
 	}
 
-	public String getResult(){
+	public String getResult() {
 		return queryResult;
 	}
 }
