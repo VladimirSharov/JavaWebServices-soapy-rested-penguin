@@ -103,6 +103,11 @@ runs.
 
 ## Nice to do
 
+- **Step 0 "App credentials" card** (the user's idea): before Connect, show whether the server has
+  an app key and secret (never their values), and check them with Dropbox's `2/check/app`
+  endpoint (app authentication, no user login needed). Green mark if valid. If they're missing or
+  invalid, offer a form to enter them, kept in server memory only, never on disk, and accepted only
+  from localhost. Add a help section on where to get them (App Console → Settings).
 - **Image lab:** a servlet that downloads an image from Dropbox, transforms it, and shows/uploads the
   result. Invert colours, the ECB penguin (AES-ECB vs CBC on raw pixels), pixel shuffle with a key.
 - **Loading animation from the icon:** a line appears between the U's, the spark turns into a ball
