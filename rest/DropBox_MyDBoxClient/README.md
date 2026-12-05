@@ -74,7 +74,16 @@ permission and press Connect again, because old tokens don't get new scopes. A
 - **Cleanup:** removed the dead Dropbox API v1 methods (Dropbox retired that API) and the
   commented-out debug code. Repeated request code is merged into `postJson` and `readResponse`.
 
-Compile-checked only. It has not been run against live Dropbox in 2026.
+**Verified against live Dropbox on 2026-12-05:** Connect, Get Token, Account Info, Upload Image
+and Get List all work.
+
+What the errors mean (learned while testing):
+- **400** "not permitted… required scope": the app doesn't have that permission. Tick it on the
+  Permissions tab and press Submit.
+- **401** `missing_scope`: the app has the permission, but the token is older than the change.
+  Press Connect again.
+- **400 when clicking quickly:** a step ran before the previous one finished, for example the
+  single-use code was sent twice, or Account Info ran before the token arrived.
 
 ## Nice to do
 
@@ -87,6 +96,8 @@ Compile-checked only. It has not been run against live Dropbox in 2026.
   useful.
 - **Keep the token server-side** in the `HttpSession` instead of sending it back and forth through JS.
 - **Upload any file:** add a file `<input>` instead of the fixed `image_initial.png`.
+- **Disable each button while its request is running**, so a quick double click can't send the
+  single-use code twice.
 - **Deploy to Azure:** the 2023 attempt used a GitHub Actions workflow (in history,
   `2_DropBoxAPI_vaww2/.github/workflows/`). It failed partly because the pom was in a subfolder
   and the workflow built the repo root. Put the app settings `DROPBOX_*` and `DROPBOX_REDIRECT_URI`
