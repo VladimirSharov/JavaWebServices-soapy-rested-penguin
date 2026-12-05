@@ -145,12 +145,21 @@ function formatDuration(ms) {
 // ---------------------------------------------------------------- actions
 
 async function connect() {
-	const data = await call('connect');
-	location.href = data.url;   // to the Dropbox login page
+	try {
+		const data = await call('connect');
+		setStatusText('Opening the Dropbox login page…', '');
+		location.href = data.url;   // to the Dropbox login page
+	} catch (e) {
+		setStatus({ connected: false, problem: 'Connect failed: ' + e.message });
+	}
 }
 
 async function disconnect() {
-	await call('disconnect');
+	try {
+		await call('disconnect');
+	} catch (e) {
+		// The session is cleared on the server anyway; show it as disconnected.
+	}
 	$('accountResult').innerHTML = '';
 	$('uploadResult').innerHTML = '';
 	$('fileList').innerHTML = '';

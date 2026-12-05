@@ -41,6 +41,11 @@ public class ClientMediator {
 		return URLEncoder.encode(value, StandardCharsets.UTF_8);
 	}
 
+	/** True if the app key and secret are set (their values are never shown). */
+	public static boolean hasCredentials() {
+		return !APP_KEY.isEmpty() && !APP_SECRET.isEmpty();
+	}
+
 	private void requireCredentials() throws IOException {
 		if (APP_KEY.isEmpty() || APP_SECRET.isEmpty()) {
 			throw new IOException("DROPBOX_APP_KEY / DROPBOX_APP_SECRET environment variables are not set");

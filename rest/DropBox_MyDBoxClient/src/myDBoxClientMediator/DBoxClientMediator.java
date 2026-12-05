@@ -91,6 +91,11 @@ public class DBoxClientMediator extends HttpServlet {
 
 	/** Step 1: send the browser to the Dropbox login page. */
 	private void connect(HttpSession session, ClientMediator dropbox, HttpServletResponse response) throws IOException {
+		if (!ClientMediator.hasCredentials()) {
+			writeError(response, 500, "The Dropbox app key and secret are not set on the server. "
+					+ "Start the app with run-dropbox.ps1 and a filled-in .env (see .env.example).");
+			return;
+		}
 		byte[] random = new byte[24];
 		RANDOM.nextBytes(random);
 		String state = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
