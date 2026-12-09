@@ -51,8 +51,7 @@ whether Dropbox accepts them. Values entered on the page are checked with Dropbo
 are rejected and change nothing. They're accepted only from this computer, and gone when the server
 stops.
 
-The 2023 version had the key and secret hardcoded, and they are still in the old GitHub repo:
-rotate the secret in the Dropbox App Console, and delete or clean that repo.
+The 2023 version had the key and secret hardcoded. That app and its GitHub repo are no longer used.
 
 ## Key steps (run it)
 

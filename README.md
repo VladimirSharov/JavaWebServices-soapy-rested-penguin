@@ -1,61 +1,68 @@
-# SOAP Number Conversion Client
+# Java Web Services (and a soapy, rested penguin)
 
-> Other 2023 SOA course projects (SOAP and REST) are in [`soap/`](soap/) and [`rest/`](rest/). See [PROJECTS.md](PROJECTS.md).
+Five small Java apps that talk to other programs over the web, in two different styles:
+**SOAP** and **REST**.
 
-A 2023 university lab from a service-oriented architecture course (`2023_SOA_L1_ClientToRemoteWS_NC`). It's a Java
-web app that **consumes a public SOAP web service** and exposes it through a servlet and an
-AJAX page.
+No soap bubbles here: SOAP and REST are two ways for one program to ask another program to do
+something, for example "upload this file" or "what's the weather in Helsinki?".
 
-- Remote service: `https://www.dataaccess.com/webservicesserver/numberconversion.wso?WSDL`
-  (NumberToWords, NumberToDollars).
-- `pom.xml` runs `jaxws-maven-plugin` (wsimport) to generate the client stubs into
-  `src/main/java/com/soap/ws/client/`.
-- `clientWS_NC.NumberConvertor` wraps the stubs. `servlet.NC_convertor_servlet` (`/NC_convertor_servlet`)
-  takes `type=number|price&value=...`. `index.html` + `myJS.js` call it via AJAX.
-- `testing.NC_test` is a console smoke test (`23` → "twenty three", `145.75` → dollars).
+| | SOAP | REST |
+|---|---|---|
+| **Idea** | A strict contract says exactly what you can ask for | Ordinary web addresses, like the ones a browser opens |
+| **Messages** | XML | Usually JSON |
+| **If you misspell a name** | The Java code doesn't compile | It often runs, and quietly does the wrong thing |
 
-## Status
-A working "calculator" client, nothing more. It only consumes a service. It doesn't publish one,
-compose several, or handle failures.
+The last row happened for real: the weather page sent the place as `q`, the server read
+`coordinates`, and nobody noticed that the place was always empty.
 
-Known rough edges: the service and port objects are re-created on every call; there's no input
-validation (non-numeric input → `NumberFormatException` → HTTP 500); there's no timeout or error
-handling when the remote service is down; `javax.*` / JAX-WS 2.3 needs Java 8–16-era Tomcat 9
-(not Tomcat 10+, which uses `jakarta.*`).
+## The five apps
 
-## Ideas: what would make SOAP meaningful here
-SOAP is good for formal contracts (WSDL), typed messages, and enterprise integration between
-departments. A version that actually needs it could look like this:
+| App | Style | What it does | Works today? |
+|---|---|---|---|
+| [**Tether**](rest/DropBox_MyDBoxClient/) | REST | Connects to your Dropbox, uploads pictures and shows them in a gallery | Yes, with your own Dropbox app |
+| [**Weather**](rest/WeatherAPI_Exercise/) | REST | Says whether a place is cold, fine or hot | Yes, with a free [weatherapi.com](https://www.weatherapi.com/) key |
+| [**Arithmetic**](soap/SimpleSOAP_arithmetic/) | SOAP | A tiny calculator service, and a client that calls it | Yes, nothing else needed |
+| [**Number conversion**](NUMBER_CONVERSION.md) | SOAP | Turns `23` into "twenty three" | Starts, but the public service it calls is down |
+| [**Library search**](soap/LibraryManagment_Jetty/) | Both | Puts a REST front on a SOAP library service | Builds, but that library service is missing |
 
-**"Invoice / finance double-check" system with several departments as separate SOAP services:**
-1. **Sales service** (publishes WSDL): `createInvoice(items)` returns invoice with total.
-2. **Accounting service**: independently recomputes totals and tax, so two services must agree
-   (finance double-check).
-3. **Currency service**: converts amounts. Can wrap a public rate API.
-4. **Number-to-words**: reuse the existing dataaccess client to print the amount in words on the
-   invoice (like on a cheque). That's where this lab's code fits.
-5. **Orchestrator** (the servlet or a BPEL-like class) calls them in sequence and flags mismatches.
+**Tether is the main one.** It shows a full login with Dropbox (OAuth 2), and how to keep passwords
+and tokens away from the web page. Its [README](rest/DropBox_MyDBoxClient/README.md) explains how.
 
-What that teaches: publishing services (`@WebService`, `Endpoint.publish`), WSDL-first contracts,
-SOAP faults for validation errors, WS-Security / signed messages for finance, scaling by
-running departments as separate deployments, and comparing with REST for the same flow.
+## Try it
 
-## To do
-1. ~~Get it building again.~~ Done 2026-11: `./mvnw jetty:run`, no Eclipse or Tomcat. The remote
-   WSDL did **not** respond (connection reset), so step 2's error handling matters.
-2. Cache the `NumberConversionSoapType` port; validate input; return proper error messages.
-3. Publish at least one own SOAP service (start with Accounting) and consume it from the servlet.
-4. Add the second department and the double-check comparison.
-5. Optional: migrate to Jakarta EE (`jakarta.xml.ws`) for Tomcat 10+.
+You need [JDK 17 or newer](https://learn.microsoft.com/java/openjdk/download). You don't need to
+install Maven: `mvnw` downloads it the first time.
 
-## Run
-You need a JDK (11+). No Maven install and no Eclipse: `mvnw` downloads Maven on first use.
+The quickest one is **Arithmetic**. In PowerShell, from the project folder, start the server:
+
+```powershell
+.\mvnw -f soap/SimpleSOAP_arithmetic/pom.xml compile exec:exec
 ```
-./mvnw jetty:run                     # starts the app: http://localhost:8080/NumberConversion/
-./mvnw package                       # builds target/*.war (for Tomcat 9)
-./mvnw -Pwsimport generate-sources   # regenerate client stubs from the remote WSDL
-```
-On Windows cmd/PowerShell use `mvnw` instead of `./mvnw`.
 
-As of 2026-11 the public dataaccess.com service resets connections, so conversions fail with
-HTTP 500. That shows the "no error handling when the remote service is down" issue in practice.
+Then call it from a second terminal:
+
+```powershell
+.\mvnw -f soap/SimpleSOAP_arithmetic/pom.xml exec:exec "-Dexec.mainClass=ws.Client"
+```
+
+You should see `add(2, 40) = 42`, then two divisions. The last one divides by zero on purpose, to show
+how SOAP reports an error. Press Enter in the first terminal to stop the server.
+
+On Mac and Linux, write `./mvnw` instead of `.\mvnw`. Commands for the other apps are in
+[PROJECTS.md](PROJECTS.md). Run one app at a time, because most of them use port 8080.
+
+## Where things are
+
+```
+src/                         Number conversion
+soap/SimpleSOAP_arithmetic/  Arithmetic
+soap/LibraryManagment_Jetty/ Library search
+rest/WeatherAPI_Exercise/    Weather
+rest/DropBox_MyDBoxClient/   Tether
+```
+
+## Story
+
+These started as university exercises in 2023, spread over several repositories. In 2026 they were
+collected here, repaired, and given a build that works without Eclipse. GitHub Actions builds all
+five apps on every push.

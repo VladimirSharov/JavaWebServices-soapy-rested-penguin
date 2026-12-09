@@ -4,7 +4,7 @@
 in one repo. These are plain Java Maven projects. Duplicates and nested copies left over from
 2023 GitHub push problems were removed. Originals are in git history (commit `54489ce`).
 
-**Build and run without Eclipse.** You only need a JDK. `./mvnw` (or `mvnw` on Windows) downloads
+**Build and run without Eclipse.** You only need a JDK (17 or newer). `./mvnw` (or `mvnw` on Windows) downloads
 Maven into your user folder on first use. GitHub Actions builds every project on each push
 (`.github/workflows/build.yml`).
 
@@ -30,7 +30,7 @@ rest/
 
 ### (root) SoapNumberConversion: consume a SOAP service
 A wsimport client for dataaccess.com `NumberToWords` / `NumberToDollars`, with a servlet and an AJAX
-page. JAX-WS 2.3, Tomcat 9. Details and to-do list are in [README.md](README.md).
+page. JAX-WS 2.3, Tomcat 9. Details and to-do list are in [NUMBER_CONVERSION.md](NUMBER_CONVERSION.md).
 
 ### `soap/SimpleSOAP_arithmetic`: publish a SOAP service
 `AddService` (the contract interface), `AddServiceImpl` (the server code), published by
@@ -76,8 +76,7 @@ completed in 2026-11. Setup, credential handling, key edits and nice-to-do list:
 
 - **Servlet namespaces differ:** SimpleSOAP uses `jakarta.*`, everything else uses `javax.*`
   (Tomcat 9).
-- **Credentials:** none are in this repo. The old Dropbox GitHub repo still contains a real app
-  secret, so rotate it and delete or archive that repo.
+- **Credentials:** none are in this repo.
 - **No Eclipse metadata.** These are plain Maven projects. Open the folder in VS Code (Extension
   Pack for Java) or IntelliJ.
 - **Dependencies updated 2026-11** so they resolve on current Maven (old `jaxws-rt 2.3.1` pulled
