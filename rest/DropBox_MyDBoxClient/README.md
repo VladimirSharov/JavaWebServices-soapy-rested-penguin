@@ -1,5 +1,7 @@
 # Tether: Dropbox API exercise (MyDBoxClient)
 
+**[How it works, in four pictures](ARCHITECTURE.md)**
+
 *Tether*: two ends on one wire, almost touching. You and the cloud, connected through this app.
 The icon (`WebContent/images/icon.svg`) shows exactly that. The URL path stays `/MyDBoxClient/`,
 because it's the redirect URI registered in the Dropbox App Console.

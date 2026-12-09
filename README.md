@@ -26,7 +26,7 @@ The last row happened for real: the weather page sent the place as `q`, the serv
 | [**Library search**](soap/LibraryManagment_Jetty/) | Both | Puts a REST front on a SOAP library service | Builds, but that library service is missing |
 
 **Tether is the main one.** It shows a full login with Dropbox (OAuth 2), and how to keep passwords
-and tokens away from the web page. Its [README](rest/DropBox_MyDBoxClient/README.md) explains how.
+and tokens away from the web page. See [how it works, in four pictures](rest/DropBox_MyDBoxClient/ARCHITECTURE.md).
 
 ## Try it
 
